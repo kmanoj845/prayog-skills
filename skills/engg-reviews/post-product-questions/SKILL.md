@@ -65,7 +65,8 @@ Handoff: [../references/handoff-adjunct.md](../references/handoff-adjunct.md).
 - Parse § Product questions from the map.
 - If stance file exists, overlay pe_action / refined recommendations; skip
   `drop-question` rows.
-- Resolve Meta PR via `gh pr view` when available.
+- Resolve Meta PR/MR via `gh pr view` (GitHub) or
+  `GET /projects/:id/merge_requests/:iid` (GitLab) when available.
 - Cap: post the same capped set as the map (default ≤10).
 
 ### T1 — Format PE feedback request
@@ -80,12 +81,22 @@ confirm, adjust, or reject** and then update PRD/outline.
 
 Show the body. Ask PE to authorize Meta PR comment.
 
+GitHub:
+
 ```bash
 gh pr comment {N} --repo {org}/{meta} --body-file out/reports/Meta-PR-Product-Questions-{INIT}.md
 ```
 
-If `gh` unavailable: print the file path and exact command; outcome `blocked`
-until posted or PE marks `posted-manually`.
+GitLab (Merge Request Notes API):
+
+```bash
+curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{meta}/merge_requests/{N}/notes" \
+  -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+  --data-urlencode "body=$(cat out/reports/Meta-PR-Product-Questions-{INIT}.md)"
+```
+
+If neither is available: print the file path and exact command; outcome
+`blocked` until posted or PE marks `posted-manually`.
 
 ### T3 — Handoff
 

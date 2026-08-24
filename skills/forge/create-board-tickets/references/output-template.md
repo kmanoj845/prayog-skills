@@ -41,23 +41,82 @@
 | W0 | TASK-W0-01 | REQ-… | … | … | kind=command; expected=… |
 | W0 | TASK-W0-02 | … | … | … | … |
 
+## Hierarchy
+
+EPIC first, then each wave. `work[n].repo` may differ from `epic.repo` (a
+feature spanning e.g. backend + mobile has waves in different repos) —
+that's a **cross-repo** wave, not an error; the WorkManifest already models
+this structurally.
+
+- **GitHub**: `gh issue create --parent {EPIC#}` — same-repo only; GitHub's
+  sub-issue parent flag has no cross-repo form.
+- **GitLab** (no native sub-issue primitive on Free/Core — `blocks` /
+  `is_blocked_by` issue-link types are Premium+ only, confirmed via direct
+  API test on both plain and cross-project links): use the `relates_to`
+  link type instead (Free tier, works cross-project), plus a task-list in
+  the EPIC body referencing every wave:
+  - Same-repo wave: `- [ ] #{iid}`
+  - Cross-repo wave: `- [ ] {org}/{wave.repo}#{iid}` (full path — a bare
+    `#{iid}` would resolve against the EPIC's own repo, silently pointing
+    at the wrong issue)
+  - Confirmed via GitLab's `/markdown` render API: both forms render as
+    real clickable `gfm-issue` links with correct `href`/`data-project`/
+    `data-iid`, and the checklist's completion count reflects both.
+
 ## Executed commands (authorized apply only)
+
+Provider comes from the programme's own `forge.provider` (governance
+SSOT) — not a choice made by this skill. Examples below are illustrative,
+not the only valid tooling.
+
+### GitHub
 
 ```bash
 # EPIC
-gh issue create --repo {org}/{repo} \
+gh issue create --repo {org}/{epic.repo} \
   --title "{epic.title}" \
   --label "{initiative}" \
   --project "{board_name}" \
   --body-file /tmp/epic-body.md
 
-# Wave (repeat per Wn)
-gh issue create --repo {org}/{repo} \
+# Wave (repeat per Wn) — same-repo only, see Hierarchy above
+gh issue create --repo {org}/{work[n].repo} \
   --title "{wave.title}" \
   --label "{initiative}" \
   --parent {EPIC#} \
   --project "{board_name}" \
   --body-file /tmp/w{n}-body.md
+```
+
+### GitLab
+
+```bash
+# EPIC
+curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{epic.repo}/issues" \
+  -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+  --data-urlencode "title={epic.title}" \
+  --data-urlencode "labels={initiative}" \
+  --data-urlencode "description=$(cat /tmp/epic-body.md)"
+# → note the returned iid as {EPIC_IID}
+
+# Wave (repeat per Wn, in work[n].repo — may differ from epic.repo)
+curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{work[n].repo}/issues" \
+  -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+  --data-urlencode "title={wave.title}" \
+  --data-urlencode "labels={initiative}" \
+  --data-urlencode "description=$(cat /tmp/w{n}-body.md)"
+# → note the returned iid as {Wn_IID}
+
+# Link each wave to the EPIC (relates_to; cross-project when repos differ)
+curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{epic.repo}/issues/{EPIC_IID}/links" \
+  -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+  --data-urlencode "target_project_id={org}/{work[n].repo}" \
+  --data-urlencode "target_issue_iid={Wn_IID}" \
+  --data-urlencode "link_type=relates_to"
+
+# Then PUT the EPIC's description with a task-list referencing every wave
+# per Hierarchy above. GitLab group boards span every project in the group
+# automatically — no separate board-linking call is needed.
 ```
 
 ## Result tree

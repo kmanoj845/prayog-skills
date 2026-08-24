@@ -106,6 +106,15 @@ class WorkflowContractTest(unittest.TestCase):
             with self.subTest(stage=stage):
                 self.assertNotEqual(node.get("type"), "gate")
 
+    def test_no_node_hardcodes_a_forge_provider(self) -> None:
+        """Provider comes from the programme's own forge.provider (governance
+        SSOT), never a literal value in workflow.yaml — regression guard for
+        a real bug where every external-action node hardcoded
+        ``provider: github``, silently wrong for any GitLab programme."""
+        for stage, node in self.workflow["nodes"].items():
+            with self.subTest(stage=stage):
+                self.assertNotIn("provider", node)
+
     def test_contract_documents_dispatch(self) -> None:
         dispatch = self.contract.get("dispatch") or {}
         self.assertEqual(set(dispatch.get("enum") or []), DISPATCH_ENUM)

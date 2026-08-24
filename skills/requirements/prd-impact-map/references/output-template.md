@@ -200,10 +200,15 @@ All Gate 1 labels must be provisioned before PR creation/update:
 launchpad apply-gates --meta --apply
 ```
 
-Apply labels through the GitHub REST issues-label endpoint and request team
+GitHub: apply labels through the REST issues-label endpoint and request team
 review through the REST `requested_reviewers` endpoint. Do not use `gh pr edit`
 for these operations because its GraphQL path may fail on deprecated Projects
 Classic fields.
+
+GitLab: apply labels through the REST issues/merge-requests label field
+(`PUT /projects/:id/merge_requests/:iid` with `labels`) and request review
+through `PUT /projects/:id/merge_requests/:iid` with `reviewer_ids` — a
+different shape from GitHub's `requested_reviewers`, not a drop-in rename.
 
 PE updates labels as follows:
 

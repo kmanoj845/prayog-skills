@@ -68,7 +68,6 @@ nodes:
   prd-pr-action:
     type: external-action
     owner: product
-    provider: github
     authorization: explicit
     forge:
       action: open_draft_pr
@@ -97,7 +96,6 @@ nodes:
   prd-merge:
     type: external-action
     owner: product
-    provider: github
     authorization: explicit
     outcomes:
       pass: spec-draft
@@ -119,7 +117,6 @@ nodes:
   spec-pr-action:
     type: external-action
     owner: engineering
-    provider: github
     # Automated: ForgeClient open_draft_pr without interactive STOP when
     # handoff.forge requires are complete.
     authorization: automated
@@ -210,7 +207,6 @@ nodes:
   spec-merge:
     type: external-action
     owner: engineering
-    provider: github
     authorization: explicit
     outcomes:
       pass: board-tickets-action
@@ -219,7 +215,6 @@ nodes:
   board-tickets-action:
     type: external-action
     owner: engineering
-    provider: github
     authorization: explicit
     forge:
       action: create_board_tickets
@@ -243,7 +238,6 @@ nodes:
   wave-in-progress-action:
     type: external-action
     owner: engineering
-    provider: github
     authorization: automated
     forge:
       action: update_board_status
@@ -289,7 +283,6 @@ nodes:
   wave-pr-action:
     type: external-action
     owner: engineering
-    provider: github
     authorization: automated
     forge:
       action: open_draft_pr
@@ -353,7 +346,6 @@ nodes:
   wave-done-action:
     type: external-action
     owner: engineering
-    provider: github
     authorization: automated
     forge:
       action: update_board_status
@@ -408,7 +400,6 @@ nodes:
   initiative-closure-pr-action-app:
     type: external-action
     owner: product
-    provider: github
     authorization: automated
     forge:
       action: open_draft_pr
@@ -446,7 +437,6 @@ nodes:
   initiative-closure-pr-action-meta:
     type: external-action
     owner: product
-    provider: github
     authorization: automated
     forge:
       action: open_draft_pr

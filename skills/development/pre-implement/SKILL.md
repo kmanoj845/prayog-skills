@@ -83,9 +83,12 @@ Canonical artifact:
       integration branch; prefer also verifying merged
       `Implementation-Plan-{initiative}.md` when still present (spec PR merge /
       **G2**);
-    - the merged spec PR head carried **`spec-lgtm`** (verify via `gh pr view`
-      on the closed spec PR: label present and `mergeCommit`/`headRefOid`
-      matches attestation or Approve `commit_id`);
+    - the merged spec PR/MR head carried **`spec-lgtm`** — GitHub: verify via
+      `gh pr view` on the closed spec PR (label present and
+      `mergeCommit`/`headRefOid` matches attestation or Approve `commit_id`);
+      GitLab: `GET /projects/:id/merge_requests/:iid` on the merged spec MR
+      (label present in `labels`, and `sha`/`merge_commit_sha` matches
+      attestation);
     - board tickets seeded (wave issues exist per rule 11).
     If any check fails: stop — do not produce a pass checklist or write product
     code.

@@ -53,9 +53,15 @@ be purged at initiative closure
    `/pre-implement` can spend without requiring the plan file forever.
 6. **Idempotent** — search existing issues by initiative label; create only
    missing items; link existing waves under EPIC when parent missing.
-7. **Hierarchy** — EPIC first, then each wave as sub-issue on the same org
-   Project. Initiative label on every issue. Wave bodies retain TASK ids,
-   REQ mappings, dependencies, exit criteria, and proof summary from the
+7. **Hierarchy** — EPIC first, then each wave linked under it. On GitHub,
+   sub-issue on the same org Project. On GitLab Free/Core, true parent/child
+   links (`blocks`/`is_blocked_by`) are Premium+ only — use `relates_to`
+   (cross-project when a wave's repo differs from the EPIC's) plus a
+   task-list in the EPIC body (full `org/repo#iid` path for cross-repo
+   waves, bare `#iid` for same-repo — see
+   [references/output-template.md](references/output-template.md)).
+   Initiative label on every issue. Wave bodies retain TASK ids, REQ
+   mappings, dependencies, exit criteria, and proof summary from the
    manifest.
 8. **Explicit authorization before mutate.** Present the seed plan; create only
    after the human confirms. Authorization, branch, commit, PR, label, and

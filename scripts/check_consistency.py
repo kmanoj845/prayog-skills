@@ -385,6 +385,12 @@ FORBIDDEN_WORKFLOW_TEXT = {
         "P14 | **WorkManifest seed** — §8",
         "apiVersion: launchpad/v1",
         "launchpad WorkManifest",
+        "{github-org}",
+        "{GitHub Project name}",
+        "Board seeding (gh issue create)",
+    ],
+    "skills/forge/create-board-tickets": [
+        "as sub-issue on the same org",
     ],
     "skills/development/loop-spec/SKILL.md": [
         "Human explicitly approves → `/ground-spec`",

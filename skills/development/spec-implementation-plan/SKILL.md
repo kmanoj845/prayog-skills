@@ -4,8 +4,8 @@ description: >-
   After feasibility (and technical review when applicable), produce a
   wave-level implementation plan with REQ/TASK/FILE/TEST tables and a
   WorkManifest YAML seed section (§9). Runs while the spec PR is open,
-  before spec merge. Board seeding (gh issue create) happens after spec
-  PR merge — not before.
+  before spec merge. Board seeding (create-board-tickets) happens after
+  spec PR merge — not before.
 disable-model-invocation: true
 paths: AGENTS.md, docs/specification/**, .cursor/rules/**
 metadata:

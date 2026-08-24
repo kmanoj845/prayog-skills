@@ -356,8 +356,8 @@ metadata:
     - docs/specification/reports/Implementation-Plan-{INITIATIVE}.md
 
 target:
-  org: {github-org}
-  project: {GitHub Project name}
+  org: {forge org or GitLab group path — from governance}
+  project: {programme board name — from governance.project_board.name}
 
 defaults:
   initiative: {INITIATIVE}

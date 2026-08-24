@@ -167,7 +167,8 @@ recommendations and an explicit ask for **PM feedback**. Does **not** collect
 PM decisions interactively and does **not** edit the PRD.
 
 **Input:** `PRD-Codebase-Map-*.md` + Meta PR number.  
-**Output:** `Meta-PR-Product-Questions-{INIT}.md` + `gh pr comment` (authorized).
+**Output:** `Meta-PR-Product-Questions-{INIT}.md` + a posted PR/MR comment
+(`gh pr comment` on GitHub, Merge Request Notes API on GitLab — authorized).
 
 PM later: read PR → update PRD/outline → requirements skills.
 
