@@ -209,6 +209,9 @@ GitLab: apply labels through the REST issues/merge-requests label field
 (`PUT /projects/:id/merge_requests/:iid` with `labels`) and request review
 through `PUT /projects/:id/merge_requests/:iid` with `reviewer_ids` — a
 different shape from GitHub's `requested_reviewers`, not a drop-in rename.
+`:id` is the full `org/repo` path with **every** `/` percent-encoded
+(`%2F`), including inside a nested `org` group path — encoding only the
+last separator 404s.
 
 PE updates labels as follows:
 

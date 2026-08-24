@@ -90,25 +90,42 @@ gh issue create --repo {org}/{work[n].repo} \
 
 ### GitLab
 
+`{org}` is frequently a **nested** group path (e.g. `mbl/cai/sangam`, not
+just a flat name) — GitLab's project-id path segment requires **every**
+`/` in the full `namespace/project` string percent-encoded as `%2F`,
+including the ones inside `{org}` itself, not just the separator before
+the repo name. `{org}%2F{repo}` (replacing only the separator) silently
+404s the moment `{org}` contains a `/` — confirmed by direct test:
+`.../projects/mbl/cai/sangam%2Fsangam-backend/issues` → 404;
+`.../projects/mbl%2Fcai%2Fsangam%2Fsangam-backend/issues` → 200. Compute
+`{PROJECT_PATH}` once as `{org}/{repo}` with **every** `/` replaced by
+`%2F`, and reuse it in every path below. This only applies inside a URL
+*path* segment — `target_project_id` below is a POST body field, where
+`curl --data-urlencode` (or equivalent) already handles encoding
+correctly from the plain `org/repo` string; do not double-encode it.
+
 ```bash
-# EPIC
-curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{epic.repo}/issues" \
+# EPIC — {EPIC_PROJECT_PATH} = {org}/{epic.repo} with every / -> %2F
+curl -X POST "$GITLAB_URL/api/v4/projects/{EPIC_PROJECT_PATH}/issues" \
   -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
   --data-urlencode "title={epic.title}" \
   --data-urlencode "labels={initiative}" \
   --data-urlencode "description=$(cat /tmp/epic-body.md)"
 # → note the returned iid as {EPIC_IID}
 
-# Wave (repeat per Wn, in work[n].repo — may differ from epic.repo)
-curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{work[n].repo}/issues" \
+# Wave (repeat per Wn) — {WAVE_PROJECT_PATH} = {org}/{work[n].repo},
+# same every-/-> %2F rule; work[n].repo may differ from epic.repo
+curl -X POST "$GITLAB_URL/api/v4/projects/{WAVE_PROJECT_PATH}/issues" \
   -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
   --data-urlencode "title={wave.title}" \
   --data-urlencode "labels={initiative}" \
   --data-urlencode "description=$(cat /tmp/w{n}-body.md)"
 # → note the returned iid as {Wn_IID}
 
-# Link each wave to the EPIC (relates_to; cross-project when repos differ)
-curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{epic.repo}/issues/{EPIC_IID}/links" \
+# Link each wave to the EPIC (relates_to; cross-project when repos differ).
+# target_project_id is a body field — pass the plain "{org}/{work[n].repo}"
+# string, NOT {WAVE_PROJECT_PATH} — curl encodes body fields itself.
+curl -X POST "$GITLAB_URL/api/v4/projects/{EPIC_PROJECT_PATH}/issues/{EPIC_IID}/links" \
   -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
   --data-urlencode "target_project_id={org}/{work[n].repo}" \
   --data-urlencode "target_issue_iid={Wn_IID}" \

@@ -88,7 +88,9 @@ Canonical artifact:
       `mergeCommit`/`headRefOid` matches attestation or Approve `commit_id`);
       GitLab: `GET /projects/:id/merge_requests/:iid` on the merged spec MR
       (label present in `labels`, and `sha`/`merge_commit_sha` matches
-      attestation);
+      attestation); `:id` is the full `org/repo` path with **every** `/`
+      percent-encoded (`%2F`), including inside a nested `org` group path
+      — encoding only the last separator 404s;
     - board tickets seeded (wave issues exist per rule 11).
     If any check fails: stop — do not produce a pass checklist or write product
     code.

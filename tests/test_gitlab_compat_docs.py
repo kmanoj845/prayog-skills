@@ -10,13 +10,38 @@ regress or get deleted in a future edit.
 
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 
+_CODE_FENCE_RE = re.compile(r"```(?:bash)?\n(.*?)```", re.DOTALL)
+# The naive "encode only the last separator" bug: a placeholder immediately
+# followed by a raw %2F immediately followed by another placeholder, e.g.
+# {org}%2F{repo}. Breaks the moment {org} itself contains a "/" (a nested
+# GitLab group path, e.g. mbl/cai/sangam) — confirmed via direct API test
+# (404 vs 200). Real commands must build one fully-encoded PROJECT_PATH
+# instead of concatenating a raw placeholder with a literal %2F.
+_NAIVE_PERCENT_ENCODE_RE = re.compile(r"\}%2F\{")
+
+
+def _bash_code_blocks(text: str) -> list[str]:
+    return _CODE_FENCE_RE.findall(text)
+
 
 class GitLabCompatDocsTest(unittest.TestCase):
+    def test_no_naive_percent_encoding_of_nested_group_paths_in_code(self) -> None:
+        """Regression guard: catches the {org}%2F{repo}-style bug that 404s
+        for nested GitLab groups, found and fixed in this same round of
+        edits. Only checks inside fenced code blocks — prose describing the
+        anti-pattern (e.g. this very explanation) is fine."""
+        for path in (ROOT / "skills").rglob("*.md"):
+            text = path.read_text(encoding="utf-8")
+            for block in _bash_code_blocks(text):
+                with self.subTest(file=str(path.relative_to(ROOT))):
+                    self.assertNotRegex(block, _NAIVE_PERCENT_ENCODE_RE)
+
     def test_create_board_tickets_output_template_documents_gitlab(self) -> None:
         text = (
             ROOT

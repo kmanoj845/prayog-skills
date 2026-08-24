@@ -87,10 +87,14 @@ GitHub:
 gh pr comment {N} --repo {org}/{meta} --body-file out/reports/Meta-PR-Product-Questions-{INIT}.md
 ```
 
-GitLab (Merge Request Notes API):
+GitLab (Merge Request Notes API — `{PROJECT_PATH}` = `{org}/{meta}` with
+**every** `/` percent-encoded as `%2F`, including inside a nested `{org}`
+group path, e.g. `mbl/cai/sangam/sangam-meta` → `mbl%2Fcai%2Fsangam%2Fsangam-meta`;
+encoding only the last separator 404s the moment `{org}` itself contains
+a `/` — confirmed by direct test):
 
 ```bash
-curl -X POST "$GITLAB_URL/api/v4/projects/{org}%2F{meta}/merge_requests/{N}/notes" \
+curl -X POST "$GITLAB_URL/api/v4/projects/{PROJECT_PATH}/merge_requests/{N}/notes" \
   -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
   --data-urlencode "body=$(cat out/reports/Meta-PR-Product-Questions-{INIT}.md)"
 ```
