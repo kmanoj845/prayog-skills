@@ -9,6 +9,67 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 _(empty)_
 
+## [0.5.6] — 2026-09-28
+
+### Added
+
+- **`profiles/rust-device.yaml`** — SDD harness layout for long-running Rust
+  device daemons (`crates/` source roots). Used by DriveStream Keystone
+  (`autrio10x/keystone`) with `rust-device-rules` / `rust-device-foundation`.
+
+## [0.5.5] — 2026-09-07
+
+### Breaking
+
+- **WorkManifest live prove floor** — when `live.applicable: true`, `covers`
+  must include ≥1 `CAP-{nn}` and/or `J-{nn}` (REQ-only covers fail), and
+  `fixtures` must be a non-empty path list. `CAP`/`J` ids are **exactly two
+  digits** (`J-01` ok; `J-1` / `J1` / `CAP-1` rejected). Remounted programmes
+  must re-validate open live waves with the pinned
+  `scripts/workmanifest_contract.py`.
+- **Engg product questions** — `Q-NN` renamed to **`PQ-*`** (in-flight engg
+  maps need rename or regenerate).
+- **Spec-draft D1b** — open `IM-{nn}` with `Blocking: yes` fails closed for
+  Gate 1 / coding-readiness.
+
+### Added — Quality confidence ladder (upstream)
+
+- Ladder SSOT: [`references/quality-confidence-ladder.md`](references/quality-confidence-ladder.md)
+  (unit → capability → journey; real infra; fixtures; human look-ats).
+- Fixture contract: [`references/live-fixture-contract.md`](references/live-fixture-contract.md).
+- WorkManifest live fields: `covers` may list `CAP-{nn}` / `J-{nn}` / `REQ-*`;
+  optional `dependencies` / `human_observations`; forbid log-only sole evidence.
+- Profile layout key **`fixtures_dir: tests/fixtures`** on all product profiles.
+- Coverage query: `--capability` / `--journey` for overlap checks.
+
+### Changed
+
+- Requirements / spec / plan / pre-implement / loop-spec / ground / handoff
+  carry capability and journey as **separate prove rungs**; P15 co-ships
+  fixture packs; `wave-accepted` acks look-ats. No `/verify` pass skill.
+
+## [0.5.4] — 2026-09-02
+
+### Added — Think-first PM lane (authoring + scoring)
+
+- **`/prd-think`** — grill brief → domain model → red-team → candidate PRD
+  under `{reports_dir}/{INIT}-prd-think(-N).md`. Authors only; never scores.
+- **`/prd-quality`** — blind score ≥2 PRD files against the delivery bar;
+  Handover (`yes` = zero material FAILs) is the promote signal.
+- Prompt packages + references for both skills under `skills/requirements/`.
+- Operator guide: [`docs/pm-lane-think-first.md`](docs/pm-lane-think-first.md).
+
+### Changed — meta-pm profile
+
+- `profiles/meta-pm.yaml` lists `prd-think` and `prd-quality` as
+  **authoring/scoring** skills (not workflow nodes).
+
+### Deprecated
+
+- Community **awesome-copilot `/prd`** outline-fill path — superseded by
+  think-first. Remove `community_skills: prd` from meta harness pins when
+  bumping to this release.
+
 ## [0.5.3] — 2026-08-22
 
 ### Added — Harness profiles for new lab stacks
