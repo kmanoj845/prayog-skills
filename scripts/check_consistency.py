@@ -390,9 +390,16 @@ FORBIDDEN_WORKFLOW_TEXT = {
         "{github-org}",
         "{GitHub Project name}",
         "Board seeding (gh issue create)",
+        "creates **one GitHub Issue per wave**",
+        "run `gh auth status` and search existing issues",
     ],
     "skills/forge/create-board-tickets": [
         "as sub-issue on the same org",
+        "`gh auth status` succeeds when execution requested",
+        "has GitHub Issues enabled",
+    ],
+    "skills/forge/open-draft-pr": [
+        "mutates GitHub only",
     ],
     "skills/development/loop-spec/SKILL.md": [
         "Human explicitly approves → `/ground-spec`",

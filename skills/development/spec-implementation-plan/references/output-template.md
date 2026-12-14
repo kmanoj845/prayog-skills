@@ -254,7 +254,7 @@ PE checklist (before spec-lgtm):
   [ ] P1–P16 checks all pass (including P15 co-ship when surface changes)
 
 After spec-lgtm + Approve + merge — **`/create-board-tickets`** from §9 (post-merge only):
-  Create one GitHub Issue per wave (W0, W1, …) using §9 titles, bodies, depends_on
+  Create one forge issue (GitHub Issue / GitLab issue) per wave (W0, W1, …) using §9 titles, bodies, depends_on
   Search for existing initiative/wave issues first; create only missing issues
   Then Pass-1: /pre-implement → /loop-spec → wave-acceptance (human runs co-shipped script)
   Then Pass-2: /learning-extract → /ground-spec → wave-signoff (merge only)
@@ -324,13 +324,15 @@ digests must match the same head SHA.
 
 ## 9. WorkManifest seed
 
-> **Primary:** `/create-board-tickets` creates **one GitHub Issue per wave** (`W0`, `W1`, …)
+> **Primary:** `/create-board-tickets` creates **one forge issue per wave** (GitHub Issue or GitLab issue; `W0`, `W1`, …)
 > from this section after spec merge. Wave bodies **must list every `TASK-*`**
 > with exit criteria for human traceability (TASK sub-issues optional).
 >
-> Before creation, run `gh auth status` and search existing issues by initiative
-> plus wave id. With explicit developer authorization, create only missing
-> issues. If `gh` is unavailable, output exact commands and stop.
+> Before creation, confirm forge auth (GitHub: `gh auth status`; GitLab:
+> `GITLAB_TOKEN` set and `GET /api/v4/user` returns 200) and search existing
+> issues by initiative plus wave id. With explicit developer authorization,
+> create only missing issues. If forge tooling is unavailable, output exact
+> commands and stop.
 >
 > Wave `id` must be exactly `W0`, `W1`, … — one issue per wave, not per TASK row.
 > Each TASK **implements** one or more product `REQ-*` (never invent `REQ-W*`).

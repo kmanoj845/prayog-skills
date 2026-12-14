@@ -99,6 +99,87 @@ class GitLabCompatDocsTest(unittest.TestCase):
         self.assertNotIn("{GitHub Project name}", text)
         self.assertIn("GitLab group path", text)
 
+    def test_board_seed_checks_are_forge_neutral(self) -> None:
+        text = (ROOT / "skills/forge/create-board-tickets/references/checks.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("GITLAB_TOKEN", text)  # B6
+        self.assertIn("/-/issues/", text)  # B8 accepts GitLab issue URLs
+        self.assertIn("issues_enabled", text)
+
+    def test_board_seed_skill_gates_on_gitlab_board_and_issues(self) -> None:
+        text = (ROOT / "skills/forge/create-board-tickets/SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("issues_enabled", text)
+        self.assertIn("board-bind", text)
+        self.assertIn("project_board.number", text)  # name-blind default board
+        self.assertIn("do **not** require the name", text)
+        self.assertIn("stale binding", text)
+        checks = (ROOT / "skills/forge/create-board-tickets/references/checks.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("never compared with the live board", checks)
+        self.assertNotIn("has GitHub Issues enabled", text)
+
+    def test_board_seed_output_template_has_gitlab_preflight_and_proof(self) -> None:
+        text = (
+            ROOT
+            / "skills/forge/create-board-tickets/references/output-template.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("api/v4/user", text)
+        self.assertIn("api/v4/groups/{GROUP_PATH}/issues", text)
+        self.assertIn("api/v4/groups/{GROUP_PATH}/boards", text)
+        self.assertIn("{board.id}", text)  # board_url source
+        self.assertIn("### Issue bodies", text)
+
+    def test_board_seed_gitlab_label_list_dependencies_and_tasks(self) -> None:
+        tpl = (
+            ROOT
+            / "skills/forge/create-board-tickets/references/output-template.md"
+        ).read_text(encoding="utf-8")
+        # group-level label + board list (project labels are rejected)
+        self.assertIn("api/v4/groups/{GROUP_PATH}/labels", tpl)
+        self.assertIn("boards/{BOARD_ID}/lists", tpl)
+        # dependencies as text (no `blocks` on Free)
+        self.assertIn("Depends on: {org}/{dep.repo}#{dep_iid}", tpl)
+        # optional Task child items via GraphQL
+        self.assertIn("issue_type=task", tpl)
+        self.assertIn("hierarchyWidget", tpl)
+        self.assertIn("NOT\n# `.iid`", tpl)  # global id, not iid
+        self.assertIn("empty `## Waves` heading", tpl)
+        self.assertIn("cannot** be a child of another issue", tpl)
+        skill = (ROOT / "skills/forge/create-board-tickets/SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Group-level initiative label first", skill)
+        self.assertIn("Dependencies as text", skill)
+        self.assertIn("Optional TASK child items", skill)
+        self.assertIn("Only when the human opts in", skill)
+
+    def test_open_draft_pr_documents_gitlab_merge_requests(self) -> None:
+        skill = (ROOT / "skills/forge/open-draft-pr/SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("## GitLab", skill)
+        self.assertIn("Draft: ", skill)
+        self.assertIn("add_labels", skill)
+        self.assertIn("remove_labels", skill)
+        self.assertIn("merge_requests", skill)
+        note = (
+            ROOT / "skills/forge/open-draft-pr/references/output-template.md"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("mutates GitHub only", note)
+        self.assertIn("send it with the `Draft: ` prefix again", skill)
+
+    def test_spec_implementation_plan_board_seed_text_is_forge_neutral(self) -> None:
+        tpl = (
+            ROOT
+            / "skills/development/spec-implementation-plan/references/output-template.md"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("one GitHub Issue per wave", tpl)
+        self.assertIn("GITLAB_TOKEN", tpl)
+
 
 if __name__ == "__main__":
     unittest.main()

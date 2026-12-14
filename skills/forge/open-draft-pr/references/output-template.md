@@ -1,6 +1,6 @@
 # Open Draft PR — result note
 
-This skill mutates GitHub only — it has **no workspace artifact**. Do not
+This skill mutates the forge only (GitHub PR or GitLab merge request) — it has **no workspace artifact**. Do not
 create a report file to hold this content; present it in chat and emit the
 handoff below. `artifact.path` is `null` on every outcome.
 
@@ -10,8 +10,8 @@ handoff below. `artifact.path` is `null` on every outcome.
 |-------|-------|
 | Content stage handoff consumed | `{stage}` / `outcome: {outcome}` |
 | Action | created / updated |
-| PR URL | {url} |
-| PR number | {number} |
+| PR / MR URL | {url} |
+| PR number / MR iid | {number} |
 | Draft | true |
 | Labels applied | {list from `apply_labels`} |
 | Labels removed | {list from `remove_labels`, or none} |

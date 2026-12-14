@@ -41,7 +41,7 @@ it does not own, parse, or execute WorkManifest.
    table. Plan scope must not exceed the initiative spec.
 4. Dual output: chat summary + saved plan file (local + Forge readiness).
 5. Run T0–T5 control loop.
-6. Wave IDs must use `W0`, `W1`, … (one GitHub Issue per wave; WorkManifest `id:`
+6. Wave IDs must use `W0`, `W1`, … (one forge issue per wave; WorkManifest `id:`
    convention).
 7. Every TASK row must include `codebase`, `spec_path`, `verify_command`,
    **Implements `REQ-*`**, `depends_on`, file path/action scope, and exit

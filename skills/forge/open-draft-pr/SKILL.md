@@ -29,7 +29,8 @@ Human-walker equivalent of Gateflow `ForgeClient` **open/update Draft PR**
    `external-action` (`spec-pr-action`, `wave-pr-action`), **Gateflow
    ForgeClient** may open/update the Draft PR without interactive STOP —
    that path does not invoke this skill. This skill remains human-confirm.
-6. Tool-neutral Forge tooling (`gh`, REST, …) — examples only.
+6. Tool-neutral Forge tooling (`gh`, REST, …) — examples only. On GitLab
+   the "PR" is a **merge request** (MR); see **GitLab** below.
 
 ## Inputs
 
@@ -53,6 +54,29 @@ Human-walker equivalent of Gateflow `ForgeClient` **open/update Draft PR**
    invent a note file to hold the result.
 6. Never merge. Never apply `*-lgtm`. Wave merge stays human-only at
    `wave-signoff`.
+
+## GitLab
+
+Same process, MR vocabulary. `{PROJECT_PATH}` is `{org}/{repo}` with **every**
+`/` replaced by `%2F` (nested group paths included — `{org}%2F{repo}` 404s).
+
+- **Draft:** a GitLab MR is a draft when its title starts with `Draft: `.
+  Create with that prefix; keep it on every update while `draft: true`.
+- **Find existing:** `GET /projects/{PROJECT_PATH}/merge_requests?source_branch={head_ref}&state=opened`
+- **Create:** `POST /projects/{PROJECT_PATH}/merge_requests` with
+  `source_branch`, `target_branch`, `title` (`Draft: …`), `description`,
+  `labels` (comma-separated `apply_labels`).
+- **Update:** `PUT /projects/{PROJECT_PATH}/merge_requests/{iid}` (if you
+  change `title`, send it with the `Draft: ` prefix again; if the existing
+  title lacks the prefix and `draft: true`, add it) with
+  `add_labels` / `remove_labels` (comma-separated); never send `labels` on
+  update unless you intend to replace the whole set.
+- **Report:** `web_url` as the URL and `iid` as the number in the result
+  note and handoff (`signals.pr_url`, `signals.pr_number` — the handoff keys
+  are forge-neutral).
+- Projection labels (`spec-pending`, …) already exist per repo after
+  `launchpad apply-gates`; GitLab also auto-creates an unknown label on use.
+- Never merge; never apply `*-lgtm`.
 
 ## Workflow handoff
 

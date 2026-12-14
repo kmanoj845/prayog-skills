@@ -35,7 +35,10 @@ be purged at initiative closure
 3. **Board binding** — resolve programme board from **read-only meta** governance:
    `{workspace}/{meta_repo}/config/governance-*.yaml` → `project_board.name`.
    If missing, run `launchpad board-bind --client <id>` and stop. Governance
-   **wins** over plan §9 `target.project` free text.
+   **wins** over plan §9 `target.project` free text. **GitLab:** a Free/Core
+   group has one default board (usually named `Development`) that need not
+   match `project_board.name`; the binding is governance
+   `project_board.number` / `url` (written by `board-bind`) — see rule 11.
 4. **Validate WorkManifest before mutate** — parse §9 YAML and run
    `scripts/workmanifest_contract.py` / `validate_workmanifest` for
    `apiVersion: prayog/v1` + `kind: WorkManifest`. Require
@@ -63,6 +66,24 @@ be purged at initiative closure
    Initiative label on every issue. Wave bodies retain TASK ids, REQ
    mappings, dependencies, exit criteria, and proof summary from the
    manifest.
+   **GitLab extras** (details and commands in
+   [references/output-template.md](references/output-template.md)):
+   - **Group-level initiative label first.** Board lists accept only group
+     labels, and a label created implicitly by an issue is project-level.
+     Create `{initiative}` at group level (409 = already exists, fine) before
+     the first issue; issues that name it then use the group label. Then add
+     a board list for it (list existing lists first — a duplicate returns
+     400). Best-effort: if list creation fails, seed anyway and tell the
+     human to add the list in the Boards UI.
+   - **Dependencies as text.** GitLab Free has no `blocks` link. Put
+     `Depends on: {org}/{repo}#{iid}` (full path for cross-repo) in each
+     wave body for every `depends_on` wave, after all wave iids exist
+     (update the body). GitLab renders it and back-references the target.
+   - **Optional TASK child items.** Only when the human opts in: create
+     each `TASK-*` as an `issue_type=task` item in the wave's repo and
+     attach it under the wave (GraphQL, cross-project works). Best-effort;
+     on any failure keep the TASK text in the wave body (always required)
+     and say which tasks were not attached.
 8. **Explicit authorization before mutate.** Present the seed plan; create only
    after the human confirms. Authorization, branch, commit, PR, label, and
    issue-creation behavior otherwise unchanged.
@@ -72,13 +93,33 @@ be purged at initiative closure
     [references/output-template.md](references/output-template.md) and stop —
     do not claim `seeded`.
 11. **Hosting gate** — before create, verify every WorkManifest target repo
-    (`epic.repo` / wave `repo`) has GitHub Issues enabled. If
-    `has_issues=false`, print the exact enable-Issues fix and **stop** —
-    do not claim `seeded`.
+    (`epic.repo` / wave `repo`) has Issues enabled: GitHub `has_issues`,
+    GitLab `issues_enabled` (`GET /projects/{PROJECT_PATH}`). If disabled,
+    print the exact enable-Issues fix and **stop** — do not claim `seeded`.
+    **GitLab only — board gate:** `GET /groups/{GROUP_PATH}/boards` (see
+    [references/output-template.md](references/output-template.md)).
+    - Empty list `[]` → no board yet: **stop**, say so, and ask for
+      `launchpad board-bind` (a first listing may provision GitLab's default
+      board, so re-list once before concluding).
+    - Governance `project_board.number` set → that board id must be in the
+      list, else **stop** with outcome `blocked` (stale binding) and ask for
+      `launchpad board-bind --client <id> --apply`. If governance also has
+      `url`, its trailing `/boards/<id>` must equal `number`; a mismatch is
+      the same stale-binding stop.
+    - `number` unset → accept the group's board and record its actual `id`
+      and `name`; do **not** require the name to equal
+      `project_board.name` (Free tier cannot rename or create it via API).
+      Seeding may proceed; tell the human to run
+      `launchpad board-bind --client <id> --apply` afterwards so governance
+      persists it. (Rule 3's "missing" means the `project_board` block or
+      `name` is absent — an unset `number` is not "missing" on GitLab.)
 12. **Proof** — after create, print every created issue URL
-    (`https://github.com/<org>/<repo>/issues/<n>`) and verify each item is
-    on the governance programme Project. B8 is **blocking**. No URL list ⇒
-    not seeded.
+    (GitHub `https://github.com/<org>/<repo>/issues/<n>`; GitLab
+    `$GITLAB_URL/<org>/<repo>/-/issues/<iid>`) and verify each item is on
+    the governance programme board (GitHub: Project; GitLab: visible at
+    group scope — see
+    [references/output-template.md](references/output-template.md)). B8 is
+    **blocking**. No URL list ⇒ not seeded.
 13. Ids: `prayog-skills/references/id-conventions.md`. Paths:
     `prayog-skills/references/artifact-write-contract.md`. Checks: **B1–B8**.
 
