@@ -104,8 +104,9 @@ def producer(log: Path) -> str | None:
     return next((s for s, v in pm.contract()["skills"].items() if art and art in (v.get("produces") or [])), None)
 
 
-# the design authoring steps have no entry in the contract's skill_roles
-DESIGN_ROLES = {"map-impact": "tech-lead", "write-solution": "tech-lead", "write-solution-red": "tech-lead"}
+# these design steps have no entry in the contract's skill_roles
+DESIGN_ROLES = {"map-impact": "tech-lead", "write-solution": "tech-lead", "write-solution-red": "tech-lead",
+                "resolve-solution": "tech-lead"}
 
 
 def stamp(log: Path, skill: str, q: dict) -> tuple[str, list[str]]:
