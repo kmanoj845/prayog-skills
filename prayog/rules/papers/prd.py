@@ -872,7 +872,9 @@ def no_rival(m: dict, fm: dict, own: str) -> list[str]:
     if not isinstance(read, list):
         errs.append("bad-manifest: read must be a list")
     errs += pm.check_handoff(m, RED, "no-rival")
-    return errs + (pm.read_scope(read, READ_SCOPE, own, RED) if isinstance(read, list) else [])
+    return errs + (pm.read_scope(read, READ_SCOPE + [
+        "prayog-skills/skills/community/strategy-red-team/*",
+        "prayog-skills/skills/write-prd/references/prd-schema.md"], own, RED) if isinstance(read, list) else [])
 
 
 def no_rival_file(path: Path) -> bool:
