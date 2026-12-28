@@ -126,7 +126,7 @@ def lint(path: Path) -> list[str]:
     if stage != "promoted" and (stage != f"candidate-{max(on_disk, default=1)}" or solution_lint.no_rival_file(paper)):
         errs.append(f"bad-stage: stage {stage} — the judge runs on the latest candidate on disk "
                     f"({max(on_disk, default=1)}), never on the no-rival record")
-    verdicts, problems = pm.judge_rows(m, ROWS, path, "solution", SKILL)
+    verdicts, problems = pm.judge_rows(m, ROWS, path, "solution" if stage == "promoted" else "solution-candidate", SKILL)
     errs += problems
     impact = home / "docs" / "impact" / f"{item}.md"
     outs = set()
