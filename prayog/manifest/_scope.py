@@ -157,12 +157,17 @@ def consumer_reads(repo: Path, own: str) -> list[str]:
     return [f"../*/docs/spec/{own}/spec.md", f"*/*:docs/spec/{own}/spec.md"]
 
 
+# files a design step's skill tells it to read that live in another skill's package
+SUPPORT_READS = {"write-solution-red": ["prayog-skills/skills/community/strategy-red-team/*",
+                                        "prayog-skills/skills/write-solution/references/solution-schema.md"]}
+
+
 def design_reads(m: dict, own: str, skill: str) -> list[str]:
     """A design paper declares what it read (`read`, #246 D16): anything in its repo or a clone beside it except
     another item's papers, the harness and the agent runtimes (`borrowed-answer`)."""
     if not isinstance(m.get("read"), list):
         return ["bad-manifest: read lists every file read (the repo's own paths, a clone beside it as ../<repo>/…)"]
-    return read_scope(m["read"], [], own, skill, repo_wide=True, siblings=True)
+    return read_scope(m["read"], SUPPORT_READS.get(skill, []), own, skill, repo_wide=True, siblings=True)
 
 
 def code_access_problems(m: dict) -> list[str]:

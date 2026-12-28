@@ -289,4 +289,9 @@ def lane_ids(path: Path) -> tuple[set[str] | None, set[str] | None]:
                     or (pm.artifact_at(f) and str(pm.contract()["artifacts"][pm.artifact_at(f)]["path"]) in asks):
                 continue
             _ids_in(pm.artifact_doc(f), ids, register)
+    # a lane outside the meta repo asks about the PRD too, and the PRD lives in the meta repo
+    meta = pm.programme_meta(repo)
+    prd = meta / "docs" / "prd" / f"{item}.md" if meta and meta.resolve() != repo.resolve() else None
+    if prd and prd.is_file():
+        _ids_in(pm.artifact_doc(prd), ids, register)
     return ids, register

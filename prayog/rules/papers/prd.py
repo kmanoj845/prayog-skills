@@ -185,6 +185,9 @@ CHECKS = pm.check_rows("C")
 READ_SCOPE = ["brief", "docs/outline/{own}.md", "docs/prd/*.md",
               "docs/prd/{own}/*.md", "docs/prd/*/*.md", "docs/readiness/{own}/*",
               ".prayog/service-catalog*.yaml", ".prayog/programme.json"]
+# write-prd-red's support skill and the record format it names, both in another skill's package
+RED_SUPPORT_READS = ["prayog-skills/skills/community/strategy-red-team/*",
+                     "prayog-skills/skills/write-prd/references/prd-schema.md"]
 ITEM_KIND = {"exposures": "exposure", "data_flows": "data-flow", "adjacent": "adjacent-change"}
 # an assumption's prose that says the shape or the initiative fails without it (kill-drift, walk 216 C27);
 # a negation just before it ("does not kill the shape") is no kill
@@ -787,7 +790,7 @@ def lint(path: Path, gate: str | None = None) -> list[str]:
         errs.append(f"superseded-candidate: candidate {cand} carries returned {returned(m)}; candidate 1 is at "
                     f"{walk_pass(path.parent)} — it was written for an earlier pass and is drafted again")
 
-    errs += pm.read_scope(get(m, "read", list), READ_SCOPE, own, author)
+    errs += pm.read_scope(get(m, "read", list), READ_SCOPE + (RED_SUPPORT_READS if author == RED else []), own, author)
     return list(dict.fromkeys(errs))
 
 
@@ -872,9 +875,7 @@ def no_rival(m: dict, fm: dict, own: str) -> list[str]:
     if not isinstance(read, list):
         errs.append("bad-manifest: read must be a list")
     errs += pm.check_handoff(m, RED, "no-rival")
-    return errs + (pm.read_scope(read, READ_SCOPE + [
-        "prayog-skills/skills/community/strategy-red-team/*",
-        "prayog-skills/skills/write-prd/references/prd-schema.md"], own, RED) if isinstance(read, list) else [])
+    return errs + (pm.read_scope(read, READ_SCOPE + RED_SUPPORT_READS, own, RED) if isinstance(read, list) else [])
 
 
 def no_rival_file(path: Path) -> bool:
