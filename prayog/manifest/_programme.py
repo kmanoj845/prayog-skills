@@ -135,7 +135,7 @@ def catalog_drift(meta: Path | None, design: Path, item: str) -> list[str]:
     m = pm.manifest(p.read_text(encoding="utf-8"))[0] or {}
     seen = m.get("catalog") if isinstance(m.get("catalog"), dict) else None
     rows = {str(r.get("repo")).split("/")[-1] for r in m.get("repos") or [] if isinstance(r, dict)}
-    if seen is None:
+    if not seen:
         want = json.dumps({r: now.get(r, "none") for r in sorted(rows)})
         return [f"catalog-drift: docs/impact/{item}.md records no catalog — the catalogue entries the map relied "
                 f"on, as each row's fingerprint now: \"catalog\": {want}"]

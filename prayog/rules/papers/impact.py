@@ -26,7 +26,8 @@ Findings:
   bad-manifest          missing / invalid manifest, repo row or vocabulary
   bad-stamp-lane        the stamp does not name map-impact and its lane
   no-code-access        no code-access source named (contract code_access.sources)
-  missing-evidence      an in / maybe row cites nothing
+  missing-evidence      an in / maybe row cites nothing (unless the repo has no product code, the row names an
+                        answered question in q and a callout names the repo)
   unverified-evidence   a citation does not read back: no such repo, commit, file or line, or
                         the line does not contain the quote, or the commit is not on the repo's
                         integration branch
@@ -100,6 +101,8 @@ def lint(path: Path) -> list[str]:
     called = " ".join(str(c.get("what", "")) for c in m.get("callouts") or [] if isinstance(c, dict))
     asked = {q["id"] for p in path.parent.glob(f"{path.stem}-questions.md")
              for q in pm.question_blocks(p.read_text(encoding="utf-8"))}
+    answered = {q["id"] for p in path.parent.glob(f"{path.stem}-questions.md")
+                for q in pm.question_blocks(p.read_text(encoding="utf-8")) if q["fields"].get("answer")}
     for r in rows:
         if not isinstance(r, dict) or r.get("verdict") not in VERDICTS or not r.get("repo") or not r.get("why"):
             errs.append(f"bad-manifest: each row has repo, verdict ({' | '.join(VERDICTS)}) and why: {r}")
@@ -120,7 +123,8 @@ def lint(path: Path) -> list[str]:
             continue
         if r["verdict"] in ("in", "maybe"):
             evs = r.get("evidence") or []
-            if not evs:
+            # a repo with no product code has no use site: an answered question, named in a callout, stands in
+            if not evs and not (r.get("q") in answered and name in called and not pm.has_product_code(repo)):
                 errs.append(f"missing-evidence: {name} is {r['verdict']} but cites no code")
             errs += pm.citation_problems(root, evs, name)
         if r["verdict"] == "out":

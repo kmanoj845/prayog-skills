@@ -61,4 +61,5 @@ evidence anyone can re-read. One row per service repo in the catalog.
 | `q` | maybe: the question id in `docs/impact/{id}-questions.md` |
 | `handoff` | `outcome`: `needs-input` while a maybe's question is open; else `pass`; where it leads is the contract's (`steps.map-impact.outcomes`), never written here |
 | `assumptions` | (optional; empty when the lane raised none and was handed none) the register: every assumption this paper rests on and every one handed to this lane, in the shape and with the closes `prayog-skills/references/assumptions.md` defines (`bad-register`, `assumption-unclosed`) |
+| `evidence[]` (no code yet) | a repo with no product code has no use site: leave `evidence` empty, name the answered question in the row's `q`, and name the repo in a callout. The row keeps the verdict the answer gave |
 | `access` | `catalog-only` when the repo could not be read: no evidence or searches, a callout naming the repo, and never `out` |

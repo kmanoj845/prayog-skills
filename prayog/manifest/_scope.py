@@ -11,7 +11,7 @@ from prayog import manifest as pm
 __all__ = [
     'HARNESS', 'HARNESS_PATHS', 'harness_problem', 'SKILL_READS', 'NEVER_READ', 'other_item_paper',
     'read_scope', 'DESIGN_READS', 'consumer_reads', 'code_access_problems', 'design_reads', 'code_excluded', 'read_back',
-    'search_code', 'citation_problems',
+    'search_code', 'citation_problems', 'has_product_code',
 ]
 
 
@@ -182,6 +182,21 @@ def code_access_problems(m: dict) -> list[str]:
 def _git(repo: Path, *a: str) -> tuple[int, str]:
     r = subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)
     return r.returncode, r.stdout
+
+
+# folders that hold papers and setup, never product code
+NOT_PRODUCT = ("docs/", "constitution/", ".github/", ".prayog/")
+
+
+def has_product_code(repo: Path) -> bool:
+    """Whether the repo's integration branch holds any file that could carry a use site. Papers, setup folders,
+    harness paths and root dotfiles or markdown do not count. Unreadable counts as having code."""
+    rc, out = _git(repo, "ls-tree", "-r", "--name-only", pm.integration_ref(repo))
+    if rc:
+        return True
+    return any(not (code_excluded(p) or (p + "/").startswith(NOT_PRODUCT)   # a submodule is listed by its bare name
+                    or ("/" not in p and (p.startswith(".") or p.endswith(".md"))))
+               for p in out.splitlines())
 
 
 def code_excluded(path: str) -> bool:
