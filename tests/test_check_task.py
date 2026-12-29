@@ -93,6 +93,9 @@ class BuilderReadsTest(Base):
         for r in (".claude/skills/review-change/SKILL.md", "prayog-skills/prayog/rules/papers/task.py"):
             self.assertEqual(len(self.findings(r)), 1, r)
 
+    def test_the_own_change_review_is_in_scope_and_another_tasks_is_not(self) -> None:
+        self.assertEqual(self.findings(f"docs/spec/{ID}/reviews/TSK-W1-01.md"), [])
+        self.assertEqual(len(self.findings(f"docs/spec/{ID}/reviews/TSK-W1-02.md")), 1)
 
 class ClosedPullRequestTest(unittest.TestCase):
     def facts(self, state: str, pr: str | None) -> tuple:

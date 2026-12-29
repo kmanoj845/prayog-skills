@@ -177,7 +177,8 @@ that cover it in `docs/spec/{id}/test-cases.md`, its declared files and
 plan's `needs:` line names), the files the item's earlier tasks create (every task of an
 earlier wave and every task it `depends_on`, transitively: they are merged
 on `feature/{id}`, and the conventions they set are yours to follow), `tests/`, `.harness/profile.yaml`, `.github/prayog/policy.json`,
-`AGENTS.md` and `README.md`, the repo's `constitution/`, and the
+`AGENTS.md` and `README.md`, the repo's `constitution/`, this task's own change
+review `docs/spec/{id}/reviews/{task}.md` (a build resumed after findings), and the
 `commit-workspace` and `open-pr` skills. A kind with no spec (a chore) also reads the
 files its record lists, the source roots, the repo's root files (build
 manifests such as `package.json`, tool config) and `.github/workflows/`.
