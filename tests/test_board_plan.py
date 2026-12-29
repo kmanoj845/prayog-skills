@@ -61,6 +61,22 @@ def by_key(out: dict) -> dict:
     return {t["key"]: t for t in out["tickets"]}
 
 
+class AnotherListBeforeWorkTest(unittest.TestCase):
+    def test_waves_come_from_work_whatever_precedes_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Path(tmp) / "board"
+            shutil.copytree(FX, fx)
+            api = fx / API.relative_to(FX)
+            register = [{"id": "ASM-01", "status": "confirmed"}]
+            text = api.read_text(encoding="utf-8")
+            api.write_text(text.replace('"work": [', f'"assumptions": {json.dumps(register)},\n  "work": [', 1),
+                           encoding="utf-8")
+            out, errs = board_plan.plan("INIT-SHOP-012", "initiative", "org/shop-meta", facts("INIT-SHOP-012"), PRD,
+                                        [(api, "org/shop-api"), (WEB, "org/shop-web")], **PAPERS)
+        self.assertEqual(errs, [])
+        self.assertEqual(out["repos"], shop()[0]["repos"])
+
+
 class FeatureItemAcrossTwoReposTest(unittest.TestCase):
     def setUp(self) -> None:
         self.out, errs = shop()

@@ -319,7 +319,7 @@ class _Planner:
             # first manifest type: each repo's top-level list (the parent repo's only, under a repo's ticket)
             pairs = [(repo, e, base | {"repo": repo.split("/")[-1]})
                      for repo, wm in self.manifests.items() if not under_repo or repo == parent["repo"]
-                     for e in _children(wm)]
+                     for e in wm.get("work") or [] if isinstance(e, dict)]
         else:
             pairs = [(parent["repo"], e, parent["values"]) for e in _children(parent["entry"])]
         return [{"type": t, "repo": repo, "entry": e,

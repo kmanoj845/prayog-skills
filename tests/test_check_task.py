@@ -8,16 +8,19 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from prayog.commands import check
+from prayog.rules.gates import task as task_gate
 from test_build_lane import HAPPY, ID, Base  # noqa: E402
 
 TASKS = Path("docs") / "spec" / ID / "tasks"
@@ -64,6 +67,50 @@ class ParallelTaskRecordTest(Base):
     def test_one_record_needs_no_task(self) -> None:
         (self.repo / TASKS / "TSK-W1-02.md").unlink()
         self.assertEqual(json.loads(self.run_check().stdout)["verdict"], "PASS")
+
+
+class BuilderReadsTest(Base):
+    """The builder follows the repo's coding rules and the commit and open-PR skills, so it may declare them."""
+
+    def findings(self, *reads: str) -> list[str]:
+        record = self.repo / TASKS / "TSK-W1-01.md"
+        text = record.read_text(encoding="utf-8")
+        extra = "".join(f"{json.dumps(r)}, " for r in reads)
+        changed, n = re.subn(r'("read":\s*\[\s*)', lambda m: m.group(1) + extra, text, count=1)
+        self.assertEqual(n, 1)
+        record.write_text(changed, encoding="utf-8")
+        r = check.check_step("build-task", ID, self.repo)
+        record.write_text(text, encoding="utf-8")
+        return [f["message"] for f in r["findings"] if f["code"] == "borrowed-answer"]
+
+    def test_coding_rules_and_step_skills_are_in_scope(self) -> None:
+        self.assertEqual(self.findings("constitution/architecture.mdc",
+                                       ".claude/skills/commit-workspace/SKILL.md",
+                                       ".claude/skills/open-pr/SKILL.md",
+                                       "prayog-skills/skills/forge/open-pr/SKILL.md", "CLAUDE.md", "../CLAUDE.md"), [])
+
+    def test_other_skills_and_the_harness_stay_out(self) -> None:
+        for r in (".claude/skills/review-change/SKILL.md", "prayog-skills/prayog/rules/papers/task.py"):
+            self.assertEqual(len(self.findings(r)), 1, r)
+
+
+class ClosedPullRequestTest(unittest.TestCase):
+    def facts(self, state: str, pr: str | None) -> tuple:
+        view = json.dumps({"number": 7, "state": state, "commits": []})
+        with mock.patch.object(task_gate.forge, "unread", return_value=""), \
+                mock.patch.object(task_gate, "_gh", side_effect=lambda repo, *a: view if a[:2] == ("pr", "view")
+                                  else ""), \
+                mock.patch.object(task_gate.pr_facts, "graphql_commits", return_value={}):
+            return task_gate.fetch(ROOT, pr)
+
+    def test_a_closed_pull_request_of_the_branch_is_not_the_task_pr(self) -> None:
+        got, why = self.facts("CLOSED", None)
+        self.assertIsNone(got)
+        self.assertIn("#7, is closed", why)
+
+    def test_open_or_named_is_read(self) -> None:
+        self.assertEqual(self.facts("OPEN", None)[0]["number"], 7)
+        self.assertEqual(self.facts("CLOSED", "7")[0]["number"], 7)
 
 
 class TaskGateNextTest(Base):
