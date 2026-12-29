@@ -82,7 +82,13 @@ SKILL = "build-task"
 SECTIONS = ("built", "cases", "deviations", "manifest")
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
 FIXED_READS = ["docs/spec/{own}/spec.md", "docs/spec/{own}/manifest.yaml", "docs/spec/{own}/test-cases.md",
-               "tests/*", "AGENTS.md", "README.md", ".harness/profile.yaml", ".github/prayog/policy.json"]
+               "tests/*", "AGENTS.md", "README.md", ".harness/profile.yaml", ".github/prayog/policy.json",
+               "constitution/*"]  # the repo's coding rules
+# the skills build-task runs inside itself (commit) and hands on to (the pull request), at the harness path or
+# through a runtime's link
+FIXED_READS += [p.format(s) for s in ("commit-workspace", "open-pr")
+                for p in ("prayog-skills/skills/{}/*", "prayog-skills/skills/*/{}/*", ".claude/skills/{}/*",
+                          ".cursor/skills/{}/*", ".agents/skills/{}/*", ".harness/skills/{}/*")]
 # --- the build lane's shared reads (prayog gate task uses them too) ---------------
 
 def repo_of(record: Path) -> Path:

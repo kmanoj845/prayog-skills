@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -64,6 +65,31 @@ class ParallelTaskRecordTest(Base):
     def test_one_record_needs_no_task(self) -> None:
         (self.repo / TASKS / "TSK-W1-02.md").unlink()
         self.assertEqual(json.loads(self.run_check().stdout)["verdict"], "PASS")
+
+
+class BuilderReadsTest(Base):
+    """The builder follows the repo's coding rules and the commit and open-PR skills, so it may declare them."""
+
+    def findings(self, *reads: str) -> list[str]:
+        record = self.repo / TASKS / "TSK-W1-01.md"
+        text = record.read_text(encoding="utf-8")
+        extra = "".join(f"{json.dumps(r)}, " for r in reads)
+        changed, n = re.subn(r'("read":\s*\[\s*)', lambda m: m.group(1) + extra, text, count=1)
+        self.assertEqual(n, 1)
+        record.write_text(changed, encoding="utf-8")
+        r = check.check_step("build-task", ID, self.repo)
+        record.write_text(text, encoding="utf-8")
+        return [f["message"] for f in r["findings"] if f["code"] == "borrowed-answer"]
+
+    def test_coding_rules_and_step_skills_are_in_scope(self) -> None:
+        self.assertEqual(self.findings("constitution/architecture.mdc",
+                                       ".claude/skills/commit-workspace/SKILL.md",
+                                       ".claude/skills/open-pr/SKILL.md",
+                                       "prayog-skills/skills/forge/open-pr/SKILL.md"), [])
+
+    def test_other_skills_and_the_harness_stay_out(self) -> None:
+        for r in (".claude/skills/review-change/SKILL.md", "prayog-skills/prayog/rules/papers/task.py"):
+            self.assertEqual(len(self.findings(r)), 1, r)
 
 
 class TaskGateNextTest(Base):
