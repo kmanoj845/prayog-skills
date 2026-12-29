@@ -104,6 +104,11 @@ def producer(log: Path) -> str | None:
     return next((s for s, v in pm.contract()["skills"].items() if art and art in (v.get("produces") or [])), None)
 
 
+# these design steps have no entry in the contract's skill_roles
+DESIGN_ROLES = {"map-impact": "tech-lead", "write-solution": "tech-lead", "write-solution-red": "tech-lead",
+                "resolve-solution": "tech-lead"}
+
+
 def stamp(log: Path, skill: str, q: dict) -> tuple[str, list[str]]:
     """The frontmatter a new log carries — the same stamp the step's own paper carries: role from the contract
     (skill_roles), identity from the session (prayog stamp: actor, actor-type and, for an agent, on-behalf-of and the
@@ -114,7 +119,7 @@ def stamp(log: Path, skill: str, q: dict) -> tuple[str, list[str]]:
                                     text=True).stdout.strip()
     top = git("rev-parse", "--show-toplevel")
     repo = pm.find_repo(log) or (Path(top) if top else None)
-    iid = log.parent.name
+    iid = pm.log_item(log) or log.parent.name
     kind = pm.resolve_kind(repo, iid)[0] if repo else None
     if not kind:
         return "", [f"missing: the item's kind for the stamp of {log.name} — nothing in {repo.name if repo else '?'} "
@@ -128,7 +133,7 @@ def stamp(log: Path, skill: str, q: dict) -> tuple[str, list[str]]:
         or "/".join(x for x in (str(pm.programme(pm.programme_meta(repo)).get("org") or ""), repo.name) if x)
     c = pm.contract()
     fields = {"contract-version": '"3"', "skill": skill, "skill-version": version, "kind": kind, "repo": slug,
-              "role": c["skill_roles"].get(skill, ""), "lane": pm.lane_of(skill) or "",
+              "role": c["skill_roles"].get(skill) or DESIGN_ROLES.get(skill, ""), "lane": pm.lane_of(skill) or "",
               "act": c["stamp_acts"].get(skill, ""), **who}
     keys = list(c["stamp_fields"]) + [k for k in c["stamp_agent_fields"] if k in who and k not in c["stamp_fields"]]
     return "---\n" + "".join(f"{k}: {fields[k]}\n" for k in keys) + "---\n\n", []
