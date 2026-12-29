@@ -31,6 +31,10 @@ papers happens on the branch before you run this skill.
    `python3 prayog-skills/bin/prayog check <gate> {id}` prints `PASS` on the
    commit before the drop (the pre-drop commit, the facts-head). A refusal is
    the run's stop: name each finding.
+   **A task pull request** cannot pass `check task` before it exists (the
+   change review and the labels come after it): open it when
+   `check build-task` prints `PASS` and the only `check task` findings are
+   `no-task-pr` and a missing change review. Any other finding refuses.
 5. **The upstream is signed.** The gate check (4) runs the shared upstream
    check (`prayog-skills/references/sources.md` § Upstream): an upstream not on
    its integration branch, or changed there since it was read, is refused.

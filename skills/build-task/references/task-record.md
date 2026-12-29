@@ -30,6 +30,8 @@ Frontmatter: the stamp (`SKILL.md` § Stamp). Sections, in order:
 | `commits[]` | the task's commits (shas); in a checkout, every file they change is in `files` (`unknown-commit`, `unrecorded-file`) |
 | `deviations[]` | `{q, kind, decision, answered_by?, files?}`: `q` the question id, `kind` a build-lane (or product) decision kind; an `ask: always` kind names the owner who answered (`answered_by`, `unasked-owner-decision`); an escalation kind is never a deviation (`escalation-not-deviation`) |
 | `read[]` | every file read, within the read scope (`borrowed-answer`) |
+| `sources[]` | `{artifact, repo, path, commit, status}` for each upstream read: `work-manifest`, `test-cases`, the `plan`, and each `contract` the wave needs, at the commit `prayog upstream build-task` prints; `status` is `signed`, `unsigned`, `stale`, `partial` or `missing` (`missing-source`, `bad-source`) |
+| `callouts[]` | what a source not `signed` means for this task (`uncalled-out`); `[]` when none |
 | `handoff` | `{stage: build-task, outcome}`; `pass` with `forge {title, head_ref, base_ref, body-from, includable}`; never `next` (`bad-handoff`) |
 
 The forge `title` ends with `: {id}`; `head_ref` and `base_ref` are the
@@ -54,6 +56,9 @@ any) needs a test, and the files are not checked against a declaration.
   "commits": ["<sha>"],
   "deviations": [],
   "read": ["docs/spec/INIT-XXX-001/manifest.yaml", "docs/spec/INIT-XXX-001/test-cases.md"],
+  "sources": [{"artifact": "work-manifest", "repo": "<owner>/<repo>", "path": "docs/spec/INIT-XXX-001/manifest.yaml",
+               "commit": "<sha>", "status": "signed"}],
+  "callouts": [],
   "handoff": {"stage": "build-task", "outcome": "pass",
               "forge": {"title": "TSK-W1-01 lookup endpoint: INIT-XXX-001",
                         "head_ref": "initiative/INIT-XXX-001-TSK-W1-01", "base_ref": "feature/INIT-XXX-001",

@@ -13,12 +13,14 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from prayog.commands import check
+from prayog.rules.gates import task as task_gate
 from test_build_lane import HAPPY, ID, Base  # noqa: E402
 
 TASKS = Path("docs") / "spec" / ID / "tasks"
@@ -85,11 +87,30 @@ class BuilderReadsTest(Base):
         self.assertEqual(self.findings("constitution/architecture.mdc",
                                        ".claude/skills/commit-workspace/SKILL.md",
                                        ".claude/skills/open-pr/SKILL.md",
-                                       "prayog-skills/skills/forge/open-pr/SKILL.md"), [])
+                                       "prayog-skills/skills/forge/open-pr/SKILL.md", "CLAUDE.md", "../CLAUDE.md"), [])
 
     def test_other_skills_and_the_harness_stay_out(self) -> None:
         for r in (".claude/skills/review-change/SKILL.md", "prayog-skills/prayog/rules/papers/task.py"):
             self.assertEqual(len(self.findings(r)), 1, r)
+
+
+class ClosedPullRequestTest(unittest.TestCase):
+    def facts(self, state: str, pr: str | None) -> tuple:
+        view = json.dumps({"number": 7, "state": state, "commits": []})
+        with mock.patch.object(task_gate.forge, "unread", return_value=""), \
+                mock.patch.object(task_gate, "_gh", side_effect=lambda repo, *a: view if a[:2] == ("pr", "view")
+                                  else ""), \
+                mock.patch.object(task_gate.pr_facts, "graphql_commits", return_value={}):
+            return task_gate.fetch(ROOT, pr)
+
+    def test_a_closed_pull_request_of_the_branch_is_not_the_task_pr(self) -> None:
+        got, why = self.facts("CLOSED", None)
+        self.assertIsNone(got)
+        self.assertIn("#7, is closed", why)
+
+    def test_open_or_named_is_read(self) -> None:
+        self.assertEqual(self.facts("OPEN", None)[0]["number"], 7)
+        self.assertEqual(self.facts("CLOSED", "7")[0]["number"], 7)
 
 
 class TaskGateNextTest(Base):

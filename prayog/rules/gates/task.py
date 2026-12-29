@@ -55,7 +55,7 @@ from prayog.facts import pr as pr_facts
 from prayog.rules import policy
 from prayog.rules.papers import task as task_lint
 
-FIELDS = "number,headRefName,baseRefName,headRefOid,isDraft,author,labels,commits,files"
+FIELDS = "number,state,headRefName,baseRefName,headRefOid,isDraft,author,labels,commits,files"
 
 
 def _gh(repo: Path, *args: str) -> str | None:
@@ -74,6 +74,10 @@ def fetch(repo: Path, pr: str | None) -> tuple[dict | None, str]:
         return None, (f"cannot read pull request {pr}" if pr else "no open pull request for the checked-out branch") + \
             " — open the task PR (/open-pr), or pass --pr N / --pr-json FILE"
     facts = json.loads(view)
+    if not pr and facts.get("state") == "CLOSED":
+        # gh pr view falls back to the branch's last pull request; one closed without merging is not this task's
+        return None, ("no open pull request for the checked-out branch (the last one, "
+                      f"#{facts.get('number')}, is closed) — open the task PR (/open-pr), or pass --pr N")
     nwo = (_gh(repo, "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner") or "").strip()
     lines = _gh(repo, "api", "--paginate", f"repos/{nwo}/issues/{facts['number']}/timeline", "--jq", ".[]") or ""
     events = []

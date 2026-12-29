@@ -83,7 +83,8 @@ SECTIONS = ("built", "cases", "deviations", "manifest")
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
 FIXED_READS = ["docs/spec/{own}/spec.md", "docs/spec/{own}/manifest.yaml", "docs/spec/{own}/test-cases.md",
                "tests/*", "AGENTS.md", "README.md", ".harness/profile.yaml", ".github/prayog/policy.json",
-               "constitution/*"]  # the repo's coding rules
+               "constitution/*",  # the repo's coding rules
+               "CLAUDE.md", "../CLAUDE.md"]  # the instructions an agent runtime tells every agent to read
 # the skills build-task runs inside itself (commit) and hands on to (the pull request), at the harness path or
 # through a runtime's link
 FIXED_READS += [p.format(s) for s in ("commit-workspace", "open-pr")
