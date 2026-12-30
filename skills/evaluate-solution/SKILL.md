@@ -76,6 +76,11 @@ candidate, answer in one line: did the read influence the work? Put the line
 in the evaluation, above its manifest. "Yes" is a blocking finding: that
 candidate is not ready to compare.
 
+A no-rival record (candidate 2) is listed like the other candidates.
+
+A warning on your own report (`prayog lint evaluate-solution`) is not yours to answer: put it in your
+end-of-run reply; the solution gate's decider answers it on the gate's pull request.
+
 ## Sequence
 
 1. **Refuse what is not ready to compare.** A candidate its judge has not passed in this pass

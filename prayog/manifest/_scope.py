@@ -116,8 +116,11 @@ def other_item_paper(rel: str, own: str) -> bool:
 
 # the forbidden kinds: a read outside the scope that is one of these fails the check; any other warns
 REVIEW_PAPERS = ("readiness-report", "evaluation", "solution-evaluation")  # and every `*-review` artifact
-RUNTIMES = {".claude", ".cursor", ".codex", ".agents", ".harness", ".gemini", ".continue", ".aider", ".specstory"}
-CHAT_DIRS = {"agent-transcripts", "transcripts", "chats", "chat", "sessions", "history", "conversations"}
+RUNTIMES = {".claude", ".cursor", ".codex", ".agents", ".harness", ".gemini", ".continue", ".aider", ".specstory",
+            ".windsurf", ".opencode", ".cline", ".roo"}
+CHAT_DIRS = {"agent-transcripts", "transcripts", "chats", "chat", "sessions", "history", "conversations", "subagents",
+             "chatsessions"}
+PLAN_DIRS = {"plans", "todos", "tasks", "file-history"}  # under a runtime: its plan notes and saved copies
 MEMORY_DIRS = {"memory", "memories", "agent-memory", "agent-memory-local", "memory-bank"}
 
 
@@ -130,8 +133,8 @@ def _spelled(read: str) -> str:
 
 
 def _private(flat: str) -> bool:
-    """A chat transcript or an agent's memory note. A runtime's saved copy of a command's output
-    (`tool-results/`) is neither."""
+    """A chat transcript (a sub-agent's too), another agent chat store, or an agent's memory or plan note. A
+    runtime's saved copy of a command's output (`tool-results/`) is neither."""
     segs = [x.casefold() for x in flat.split("/") if x]
     if not segs:
         return False
@@ -139,7 +142,12 @@ def _private(flat: str) -> bool:
     if "agent-transcripts" in segs or "memory-bank" in segs or name == "memory.md" \
             or name.startswith((".aider.chat", "chat-history")):
         return True
-    if name.endswith(".jsonl") and ("transcripts" in segs or flat.startswith(("/", "~"))):
+    outside = flat.startswith(("/", "~", "../"))
+    if name.endswith(".jsonl") and ("transcripts" in segs or "subagents" in segs or flat.startswith(("/", "~"))):
+        return True
+    # a sub-agent's transcript beside a session's temporary files; an editor extension's chat store
+    if outside and ((name.endswith(".output") and "tasks" in segs) or "chatsessions" in segs
+                    or name in ("api_conversation_history.json", "ui_messages.json")):
         return True
     for i, seg in enumerate(segs):
         if seg not in RUNTIMES:
@@ -148,7 +156,8 @@ def _private(flat: str) -> bool:
         if "tool-results" in rest:
             return False
         if seg == ".specstory" or (not rest and seg in (".claude", ".cursor", ".codex")) \
-                or set(rest) & (CHAT_DIRS | MEMORY_DIRS) or name.endswith(".jsonl") or rest[:1] == ["projects"]:
+                or set(rest) & (CHAT_DIRS | MEMORY_DIRS) or name.endswith(".jsonl") or rest[:1] == ["projects"] \
+                or ("skills" not in rest and set(rest) & PLAN_DIRS) or (rest and set(rest[0]) & {"*", "?"}):
             return True
     return False
 
@@ -204,6 +213,31 @@ def forbidden_read(read: str, own: str) -> bool:
     return False
 
 
+def _takes_in(read: str, own: str, root: Path | None) -> bool:
+    """Whether a folder or glob takes in task records or review files, this item's own included: the whole repo, a
+    clone, home, or any folder above one of those papers. A path to one file never does."""
+    flat = _spelled(read)
+    if root:
+        top = str(root.resolve())
+        flat = "." if flat == top else flat.removeprefix(top + "/")
+    here = re.sub(r"^(?:\.\./[^/]+/|[~/].*?/(?=(?:docs|contracts)(?:/|$)))", "", flat)
+    clone = re.fullmatch(r"\.\./[^/]+", here) and not re.search(r"\.[A-Za-z0-9]+$", here)   # not ../CLAUDE.md
+    if here in (".", "..") or clone or re.fullmatch(r"(?:~|/)(?:/?\*+)*", flat):
+        return True
+    here = here.casefold()
+    if not here:
+        return False
+    for name, spec in pm.contract()["artifacts"].items():
+        if not (name == "task-record" or name.endswith("-review") or name in REVIEW_PAPERS):
+            continue
+        for iid in (own, "INIT-ZZZ-999"):
+            paper = pm.PLACEHOLDER.sub(lambda m: iid if m.group(1) == "id" else
+                                       "TSK-W9-99" if m.group(1) == "task" else "1", str(spec.get("path"))).casefold()
+            if ("*" in here or "?" in here) and fnmatch.fnmatch(paper, here) or paper.startswith(here + "/"):
+                return True
+    return False
+
+
 def _repo_root(at: Path) -> Path | None:
     return next((p for p in Path(at).resolve().parents if (p / ".git").exists()), None)
 
@@ -234,10 +268,13 @@ def _matcher(patterns: list[str], own: str, skill: str | None, repo_wide: bool, 
 
     def beside(r: str) -> bool:
         parts = r.split("/", 2)
-        return len(parts) == 3 and parts[0] == ".." and parts[1] not in ("", ".", "..") and in_repo(parts[2])
+        return len(parts) == 3 and parts[0] == ".." and parts[1] not in ("", ".", "..", *RUNTIMES) and in_repo(parts[2])
 
-    return lambda r: (any(fnmatch.fnmatch(r, p) for p in pats) or (repo_wide and in_repo(r))
-                      or (siblings and beside(r)))
+    def matches(r: str) -> bool:
+        return (any(fnmatch.fnmatch(r, p) for p in pats) or (repo_wide and in_repo(r)) or (siblings and beside(r)))
+
+    matches.named = frozenset(pats)   # a folder or glob the scope names itself is what it says
+    return matches
 
 
 def _judge(r: str, matches, own: str, root: Path | None) -> str:
@@ -248,6 +285,8 @@ def _judge(r: str, matches, own: str, root: Path | None) -> str:
         return "forbidden"
     flat = _spelled(r)
     disguised = flat != r and not matches(flat) and forbidden_read(r, own)
+    if r not in matches.named and plain not in matches.named and _takes_in(r, own, root):
+        return "forbidden"
     if matches(r) and matches(plain) and not disguised:
         return ""
     return "forbidden" if forbidden_read(r, own) else "outside"

@@ -111,6 +111,11 @@ tests` list, answer in one line: did the read influence the work? Put the line
 in the report, above its manifest. "Yes" is a blocking finding: the row it
 bears on fails, `critical`.
 
+The same for `prayog lint ground` on the grounding report.
+
+A warning on your own report (`prayog lint spec-review`) is not yours to answer: put it in your
+end-of-run reply; the spec gate's decider answers it on the gate's pull request.
+
 ## Next step
 
 `prayog lint spec-review` derives it from the rows; declare the same one.

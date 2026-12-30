@@ -238,6 +238,11 @@ paper under review, answer in one line: did the read influence the work? Put
 the line in the report, above its manifest. "Yes" is a blocking finding: the
 row it bears on fails.
 
+The same for `prayog lint outline` on the outline, above the same manifest.
+
+A warning on your own report (`prayog lint readiness`) is not yours to answer: put it in your
+end-of-run reply; the prd gate's decider answers it on the gate's pull request.
+
 ## Next step
 
 `prayog lint readiness` derives the step from the facts; declare the same one.

@@ -74,6 +74,9 @@ candidate, answer in one line: did the read influence the work? Put the line
 in the evaluation, above its manifest. "Yes" is a blocking finding: that
 candidate is not ready to compare.
 
+A warning on your own report (`prayog lint evaluate`) is not yours to answer: put it in your
+end-of-run reply; the prd gate's decider answers it on the gate's pull request.
+
 ## Sequence
 
 1. **Refuse what is not ready to compare.** A candidate readiness did not pass (`unready-candidate`), or

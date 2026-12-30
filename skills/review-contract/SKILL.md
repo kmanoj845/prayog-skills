@@ -56,6 +56,9 @@ contract under review, answer in one line: did the read influence the work?
 Put the line in the report, above its manifest. "Yes" is a blocking finding:
 the row it bears on fails, `critical`.
 
+A warning on your own report (`prayog lint contract-review`) is not yours to answer: put it in your
+end-of-run reply; the contract gate's decider answers it on the gate's pull request.
+
 ## Rows
 
 | Row | Pass when |

@@ -147,6 +147,101 @@ class OtherReadsAreWarnings(unittest.TestCase):
         self.assertEqual(pm.warnings(), [])
 
 
+# a folder or glob that takes in task records or review files, this item's own too
+TAKES_THEM_IN = [f"docs/spec/{OWN}", f"docs/spec/{OWN}/", f"docs/spec/{OWN}/*", f"docs/spec/{OWN}/**",
+                 f"docs/spec/{OWN}/*.md", f"docs/solution/{OWN}", f"docs/readiness/{OWN}", "**", "**/*", "*", "*.md",
+                 ".", "./", "tests/..", "docs/**", "../meta/**", "../fx-api", "~", "~/**", "/**"]
+AGENT_STORES = [
+    "~/.claude/plans/a.md", ".cursor/plans/x.plan.md", "~/.claude/todos/a.json", "~/.claude/tasks/1/1.json",
+    "~/.claude/file-history/0f/a@v1", "~/.claude/projects/p/0f/subagents/agent-a1.jsonl",
+    "../.claude/projects/p/0f/subagents/agent-a1.jsonl", "/tmp/claude-1000/p/0f/tasks/a1b2.output", "~/.claude/**", "~/.claude/*",
+    "~/.cline/data/tasks/1/ui_messages.json", "~/x/globalStorage/a.b/tasks/1/api_conversation_history.json",
+    "~/.config/Code/User/workspaceStorage/x/chatSessions/a.json", "~/.windsurf/plans/a.md",
+    "~/.opencode/sessions/a.json",
+]
+STILL_WARNINGS = ["~/.claude/projects/p/0f/tool-results/abc.txt", "~/.claude/projects/p/0f/tool-results/*",
+                  "~/.claude/CLAUDE.md", ".claude/settings.json", "src/tasks/build.output"]
+
+
+class FoldersAndAgentStores(unittest.TestCase):
+    def refusals(self, read: str, repo_wide: bool, at: Path | None = None) -> list[str]:
+        pm.warnings()
+        return pm.read_scope([read], LANE, OWN, "run-readiness", repo_wide=repo_wide, siblings=repo_wide, at=at)
+
+    def test_a_folder_or_glob_that_takes_in_records_or_reviews(self) -> None:
+        for r in TAKES_THEM_IN:
+            for repo_wide in (False, True):
+                with self.subTest(read=r, repo_wide=repo_wide):
+                    self.assertEqual(len(self.refusals(r, repo_wide)), 1, pm.warnings())
+
+    def test_the_repo_named_by_its_path(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d).resolve()
+            (repo / ".git").mkdir()
+            paper = repo / "docs" / "spec" / OWN / "spec.md"
+            for r in (str(repo), f"{repo}/", f"{repo}/**"):
+                self.assertEqual(len(self.refusals(r, True, at=paper)), 1, r)
+
+    def test_an_agent_store_or_plan_note(self) -> None:
+        for r in AGENT_STORES:
+            for repo_wide in (False, True):
+                with self.subTest(read=r, repo_wide=repo_wide):
+                    self.assertEqual(len(self.refusals(r, repo_wide)), 1, pm.warnings())
+
+    def test_what_stays_a_warning(self) -> None:
+        for r in STILL_WARNINGS:
+            with self.subTest(read=r):
+                self.assertEqual(self.refusals(r, False), [])
+                self.assertEqual(len(pm.warnings()), 1)
+
+    def test_a_folder_without_them_and_a_folder_the_scope_names(self) -> None:
+        for r in ("src", "src/**", "tests/*", f"docs/readiness/{OWN}/*", f"docs/prd/{OWN}"):
+            with self.subTest(read=r):
+                self.assertEqual(self.refusals(r, True), [])
+        pm.warnings()
+        self.assertEqual(pm.read_scope([f"docs/spec/{OWN}/*"], ["docs/spec/{own}/*"], OWN, "write-tests"), [])
+
+
+# every paper that declares `read` → who answers its warnings (None: a judge's own report, the gate's decider)
+ANSWERS = {
+    "outline": "run-readiness", "prd": "run-readiness", "readiness": None, "evaluate": None,
+    "impact": "review-solution", "solution": "review-solution", "evaluate-solution": None, "solution-review": None,
+    "contract": "review-contract", "contract-review": None, "ground": "review-spec", "spec": "review-spec",
+    "tests": "review-spec", "spec-review": None, "task": "review-change",
+}
+OWN_REPORTS = {"run-readiness": "readiness", "evaluate-prd": "evaluate", "evaluate-solution": "evaluate-solution",
+               "review-solution": "solution-review", "review-contract": "contract-review",
+               "review-spec": "spec-review"}
+
+
+class EveryPaperHasSomeoneToAnswer(unittest.TestCase):
+    def section(self, path: str, head: str) -> str:
+        text = (ROOT / path).read_text(encoding="utf-8")
+        return " ".join(re.split(r"^## ", text.split(f"## {head}\n", 1)[-1], flags=re.M)[0].split())
+
+    def test_every_validator_that_reads_is_listed(self) -> None:
+        reading = {p.stem.replace("_", "-") for p in (ROOT / "prayog" / "rules" / "papers").glob("*.py")
+                   if re.search(r"pm\.(read_scope|design_reads)\(", p.read_text(encoding="utf-8"))}
+        self.assertEqual(reading - set(ANSWERS), set())
+        table = self.section("references/manifest-core.md", "Reads outside the scope")
+        for paper, who in ANSWERS.items():
+            with self.subTest(paper):
+                self.assertRegex(table, rf"\| `{paper}` \| {'the [a-z]+ gate.s decider' if who is None else f'`/{who}`'}")
+
+    def test_the_judge_named_is_told_which_warnings(self) -> None:
+        for paper, who in ANSWERS.items():
+            if who and paper != "task":
+                with self.subTest(paper):
+                    self.assertIn(f"`prayog lint {paper}`", self.section(f"skills/{who}/SKILL.md", "Read warnings"))
+
+    def test_a_judge_hands_its_own_reports_warnings_to_the_decider(self) -> None:
+        for skill in OWN_REPORTS:
+            with self.subTest(skill):
+                text = self.section(f"skills/{skill}/SKILL.md", "Read warnings")
+                self.assertIn("your own report", text)
+                self.assertIn("decider", text)
+
+
 class CheckShowsTheWarning(unittest.TestCase):
     def test_the_check_passes_and_lists_the_read(self) -> None:
         from prayog.commands import check

@@ -44,10 +44,36 @@ question log, dropped at the prd gate). Anything else is `bad-forge`.
 A declared read outside the step's read scope is refused (`borrowed-answer`)
 only when it is another item's paper, another task's record, a review file (a
 review, a readiness report or an evaluation), a saved copy of an earlier run's
-output (under a `_compare/` folder), a chat transcript or an agent's memory
-note, however the path is spelled. Any other read outside the scope is a
-warning (`read-outside-scope`): the check passes and lists it, and the paper's
-reviewer answers it. Read only what the scope names all the same.
+output (under a `_compare/` folder), a chat transcript (a sub-agent's too),
+another agent chat store, or an agent's memory or plan note, however the path
+is spelled. A folder or glob that takes in task records or review files, this
+item's own included, is refused too, unless the scope names that very
+pattern. Any other read outside the scope (a saved copy of your own command
+output under `tool-results/`, a `CLAUDE.md`) is a warning
+(`read-outside-scope`): the check passes and lists it, and it is answered as
+below. Read only what the scope names all the same.
+
+| Paper (`prayog lint …`) | Who answers its warnings |
+|---|---|
+| `outline` | `/run-readiness` |
+| `prd` | `/run-readiness` (and `/evaluate-prd` for the candidates it compares) |
+| `impact` | `/review-solution` |
+| `solution` | `/review-solution` (and `/evaluate-solution` for the candidates, a no-rival record too) |
+| `contract` | `/review-contract` |
+| `ground` | `/review-spec` |
+| `spec` | `/review-spec` |
+| `tests` | `/review-spec` |
+| `task` | `/review-change` |
+| `readiness` | the prd gate's decider |
+| `evaluate` | the prd gate's decider |
+| `evaluate-solution` | the solution gate's decider |
+| `solution-review` | the solution gate's decider |
+| `contract-review` | the contract gate's decider |
+| `spec-review` | the spec gate's decider |
+
+A judge never answers for its own report: it puts those warnings in its
+end-of-run reply, and the gate's decider answers each on the gate's pull
+request before approving.
 
 ## Decision ownership
 

@@ -63,6 +63,11 @@ paper under review, answer in one line: did the read influence the work? Put
 the line in the report, above its manifest. "Yes" is a blocking finding: the
 row it bears on fails, `critical`.
 
+The same for `prayog lint impact` on the impact map.
+
+A warning on your own report (`prayog lint solution-review`) is not yours to answer: put it in your
+end-of-run reply; the solution gate's decider answers it on the gate's pull request.
+
 ## Rows
 
 | Row | Pass when |
