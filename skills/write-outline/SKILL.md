@@ -86,7 +86,9 @@ learn the format — the shape is in § Manifest. You may open another initiativ
 candidate (`docs/prd/{other}/*.md`) **only** to name a conflict in
 `adjacent`. Never read other initiatives' outlines, readiness papers,
 chat or agent transcripts, or earlier runs of this brief: an
-earlier answer is not this PM's answer (`borrowed-answer`).
+earlier answer is not this PM's answer
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope).
 
 ### Question message
 
@@ -308,7 +310,8 @@ Write these fields on the outline (`delivery-contract.yaml` stamp.fields).
 2e. Writing the outline before every question is answered (other than the
     `status: questions-open` pause) is a failed run
     (`outline-before-answers`).
-2f. Reading outside § Read scope is a failed run (`borrowed-answer`).
+2f. Reading a forbidden kind outside § Read scope is a failed run
+    (`borrowed-answer`); any other read outside it is a warning for the judge.
 2g. `prayog lint outline` must pass before you stop.
 2h. **Turn discipline** (2b, 2e, the body in chat, no picker) is judged
     from the transcript by evals; `prayog lint outline` cannot see it. The

@@ -27,7 +27,7 @@ Manifest (```json under ## manifest):
 Findings:
   malformed-weeks     an estimate {weeks, calendar} (each part optional) present and malformed:
                     not whole weeks, or not an ISO week range (a missing one reads "not estimated", never refused)
-  borrowed-answer     a declared read outside the read scope (another item's papers, the harness, transcripts)
+  borrowed-answer     a forbidden kind of read outside the scope (others warn: read-outside-scope)
   no-code-access      no code-access source named (references/code-access.md; contract code_access.sources)
   bad-manifest        missing / invalid manifest, contract envelope or vocabulary
   bad-stamp-lane      the stamp does not name the paper's author (write-solution; candidate 2:
@@ -228,7 +228,7 @@ def no_rival_file(path: Path) -> bool:
     return path.is_file() and no_rival_manifest(pm.manifest(path.read_text(encoding="utf-8"))[0] or {})
 
 
-def no_rival(m: dict, item: str) -> list[str]:
+def no_rival(m: dict, item: str, path: Path) -> list[str]:
     """The no-rival form: candidate 2 is the red team's record alone, handed to /evaluate-solution."""
     errs = []
     if m.get("candidate") != 2:
@@ -238,7 +238,7 @@ def no_rival(m: dict, item: str) -> list[str]:
         errs.append(f"bad-manifest: a no-rival candidate 2 is the record alone (item, candidate, red_team, handoff, "
                     f"read, sources); it has {', '.join(extra)}")
     errs += pm.check_handoff(m, RED, "no-rival")
-    return errs + pm.design_reads(m, item, RED)
+    return errs + pm.design_reads(m, item, RED, at=path)
 
 
 def returned(m: dict) -> int:
@@ -397,7 +397,7 @@ def lint(path: Path) -> list[str]:
     if cand == 2:
         errs += red_team(m, path)
         if no_rival_manifest(m):
-            return list(dict.fromkeys(errs + no_rival(m, item)))
+            return list(dict.fromkeys(errs + no_rival(m, item, path)))
     errs += pm.estimate_problems(m.get("estimate"), "estimate")
     meta = pm.programme_meta(home)
     impacted = impact_in(home, item)
@@ -480,7 +480,7 @@ def lint(path: Path) -> list[str]:
         errs.append(f"oversized-solution: {size} lines outside the manifest (limit {MAX_LINES}) — keep tables, "
                     f"classes and payload fields in the repo specs")
     errs += pm.code_access_problems(m)
-    errs += pm.design_reads(m, item, author)
+    errs += pm.design_reads(m, item, author, at=path)
     outcome = (m.get("handoff") or {}).get("outcome")
     if cand is None:
         errs += check_promote(path, item, m, outcome)

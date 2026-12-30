@@ -162,7 +162,7 @@ Findings:
                              for several; the owner's packet answer over the provisional one; the last answer
                              wins) whose status here is not that close — on the live PRD, and on a candidate
                              for each answer it folded (a decision {source_stage: readiness, q})
-  borrowed-answer            a declared read outside the read scope
+  borrowed-answer            a forbidden kind of read outside the scope (others warn: read-outside-scope)
   cites-superseded-prd       touches a PRD another initiative supersedes
                              (FAIL if that initiative is live, WARN if a candidate)
 Exit 0 when clean, 1 otherwise. Stdlib only.
@@ -222,7 +222,7 @@ def lint(path: Path, gate: str | None = None) -> list[str]:
             errs += [f"superseded-candidate: candidate 2 carries returned {returned(m)}; candidate 1 is at "
                      f"{walk_pass(path.parent)} — it was written for an earlier pass and is drafted again"
                      ] if superseded(path) else []
-            return list(dict.fromkeys(errs + no_rival(m, fm, pm.initiative_of(path)[1])))
+            return list(dict.fromkeys(errs + no_rival(m, fm, pm.initiative_of(path)[1], path)))
     errs = missing + errs
 
     def bad(msg: str) -> None:
@@ -790,7 +790,8 @@ def lint(path: Path, gate: str | None = None) -> list[str]:
         errs.append(f"superseded-candidate: candidate {cand} carries returned {returned(m)}; candidate 1 is at "
                     f"{walk_pass(path.parent)} — it was written for an earlier pass and is drafted again")
 
-    errs += pm.read_scope(get(m, "read", list), READ_SCOPE + (RED_SUPPORT_READS if author == RED else []), own, author)
+    errs += pm.read_scope(get(m, "read", list), READ_SCOPE + (RED_SUPPORT_READS if author == RED else []), own, author,
+                          at=path)
     return list(dict.fromkeys(errs))
 
 
@@ -862,7 +863,7 @@ def no_rival_manifest(m: dict) -> bool:
     return isinstance(m.get("red_team"), dict) and m["red_team"].get("verdict") == "no-rival"
 
 
-def no_rival(m: dict, fm: dict, own: str) -> list[str]:
+def no_rival(m: dict, fm: dict, own: str, path: Path) -> list[str]:
     """The no-rival form: candidate 2 is the red team's record alone, handed to /evaluate-prd."""
     errs = []
     if m.get("candidate") != 2 or str(fm.get("candidate") or "").strip('"') != "2":
@@ -875,7 +876,8 @@ def no_rival(m: dict, fm: dict, own: str) -> list[str]:
     if not isinstance(read, list):
         errs.append("bad-manifest: read must be a list")
     errs += pm.check_handoff(m, RED, "no-rival")
-    return errs + (pm.read_scope(read, READ_SCOPE + RED_SUPPORT_READS, own, RED) if isinstance(read, list) else [])
+    return errs + (pm.read_scope(read, READ_SCOPE + RED_SUPPORT_READS, own, RED, at=path) if isinstance(read, list)
+                   else [])
 
 
 def no_rival_file(path: Path) -> bool:

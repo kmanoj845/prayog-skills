@@ -476,7 +476,7 @@
   "expect": null
  },
  {
-  "name": "ground borrowed-answer: another skill's package",
+  "name": "ground read-outside-scope: another skill's package",
   "run": "ground_lint",
   "target": "fx-api/docs/grounding/INIT-FX-030/report.md",
   "edits": [
@@ -489,10 +489,11 @@
     "value": "prayog-skills/skills/write-spec/SKILL.md"
    }
   ],
-  "expect": "borrowed-answer"
+  "expect": null,
+  "warns": true
  },
  {
-  "name": "ground borrowed-answer: the skills repo's tests",
+  "name": "ground read-outside-scope: the skills repo's tests",
   "run": "ground_lint",
   "target": "fx-api/docs/grounding/INIT-FX-030/report.md",
   "edits": [
@@ -505,10 +506,11 @@
     "value": "prayog-skills/tests/fixtures/spec-lane/cases.json"
    }
   ],
-  "expect": "borrowed-answer"
+  "expect": null,
+  "warns": true
  },
  {
-  "name": "ground borrowed-answer: validator source",
+  "name": "ground read-outside-scope: validator source",
   "run": "ground_lint",
   "target": "fx-api/docs/grounding/INIT-FX-030/report.md",
   "edits": [
@@ -521,7 +523,8 @@
     "value": "prayog-skills/prayog/rules/papers/ground.py"
    }
   ],
-  "expect": "borrowed-answer"
+  "expect": null,
+  "warns": true
  },
  {
   "name": "ground good-via-pr",

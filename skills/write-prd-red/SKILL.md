@@ -45,7 +45,9 @@ in the manifest's `sources` at the commit read, and what was not as it should be
 ### Read scope
 
 Read only the inputs above, the question log `docs/readiness/{id}/questions.md` (the answers candidate 1
-settled), live `docs/prd/*.md` (to know what a shape would touch) and `.prayog/service-catalog*.yaml`. The manifest's `read` lists every file read (`borrowed-answer`).
+settled), live `docs/prd/*.md` (to know what a shape would touch) and `.prayog/service-catalog*.yaml`. The manifest's `read` lists every file read
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope).
 
 ## Sequence
 

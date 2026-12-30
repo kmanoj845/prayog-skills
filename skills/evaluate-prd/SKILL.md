@@ -42,7 +42,9 @@ in the manifest's `sources` at the commit read, and what was not as it should be
 ### Read scope
 
 Read only the inputs above and the question log `docs/readiness/{id}/questions.md`; the manifest's `read`
-lists every file read (`borrowed-answer`).
+lists every file read
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope).
 
 ## Blind
 
@@ -64,6 +66,13 @@ candidate (`better: n`) or `even`, with the reason quoted from the candidates an
 | E5 readiness | which readiness found readier (fewer accepted rows, fewer open questions) |
 
 With one candidate (a no-rival candidate 2) there are no rows (`missing-row`).
+
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog lint prd` lists on a
+candidate, answer in one line: did the read influence the work? Put the line
+in the evaluation, above its manifest. "Yes" is a blocking finding: that
+candidate is not ready to compare.
 
 ## Sequence
 

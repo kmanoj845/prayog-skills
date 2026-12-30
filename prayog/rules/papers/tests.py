@@ -22,7 +22,7 @@ Findings:
   bad-cover        a covered id that is not a spec AT or a work-manifest task
   uncovered        an AT or task neither covered nor declared not covered with why
   bad-handoff      handoff does not match the workflow
-  borrowed-answer  a declared read outside the read scope
+  borrowed-answer  a forbidden kind of read outside the scope (others warn: read-outside-scope)
 Exit 0 when clean, 1 otherwise. Stdlib only.
 """
 from __future__ import annotations
@@ -103,7 +103,7 @@ def lint(path: Path) -> list[str]:
         errs.append(f"round-mismatch: test cases round {m.get('round')}, spec round {sm.get('round')}; "
                     f"revise the cases with the spec")
     errs += pm.check_handoff(m, SKILL, "pass")
-    errs += pm.read_scope(m.get("read"), FIXED_READS, own, SKILL)
+    errs += pm.read_scope(m.get("read"), FIXED_READS, own, SKILL, at=path)
     return list(dict.fromkeys(errs))
 
 

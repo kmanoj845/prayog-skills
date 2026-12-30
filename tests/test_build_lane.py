@@ -54,7 +54,7 @@ ESCALATION = """
 - round: 1
 - applies-to: 1
 {by}"""
-from support import codes  # noqa: E402
+from support import codes, read_warnings  # noqa: E402
 from prayog.rules.papers import spec as spec_lint
 SPEC = ROOT / "tests" / "fixtures" / "spec-lane" / "base"
 FX_ID = "INIT-FX-030"
@@ -211,9 +211,11 @@ class TaskLintTest(Base):
         self.assertEqual(task_lint.earlier_creates(self.repo, ID, "TSK-W1-02"), ["src/api/suggest.py"])
         self.assertEqual(task_lint.earlier_creates(self.repo, ID, "TSK-W2-01"), ["src/api/cache.py", "src/api/suggest.py"])
         self.assertEqual(task_lint.earlier_creates(self.repo, ID, "TSK-W1-01"), [])
-        # TSK-W1-01 has no earlier task: reading what a later task creates is borrowed
+        # TSK-W1-01 has no earlier task: reading what a later task creates is a warning
         self.edit_manifest(lambda m: m["read"].append("src/api/cache.py"))
-        self.assertIn("borrowed-answer", codes(task_lint.lint(self.record())))
+        read_warnings()
+        self.assertNotIn("borrowed-answer", codes(task_lint.lint(self.record())))
+        self.assertIn("'src/api/cache.py'", " ".join(read_warnings()))
 
     def test_a_later_task_reads_an_earlier_tasks_file(self) -> None:
         # TSK-W1-02 depends on TSK-W1-01, which creates src/api/suggest.py: in its read scope without a code-path

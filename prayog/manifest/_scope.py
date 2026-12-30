@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 import subprocess
 from pathlib import Path
+from urllib.parse import unquote
 
 from prayog import manifest as pm
 
 __all__ = [
     'HARNESS', 'HARNESS_PATHS', 'harness_problem', 'SKILL_READS', 'NEVER_READ', 'other_item_paper',
-    'read_scope', 'DESIGN_READS', 'consumer_reads', 'code_access_problems', 'design_reads', 'code_excluded', 'read_back',
+    'read_scope', 'in_read_scope', 'forbidden_read', 'DESIGN_READS', 'consumer_reads', 'code_access_problems', 'design_reads', 'code_excluded', 'read_back',
     'search_code', 'citation_problems', 'has_product_code',
 ]
 
@@ -82,43 +84,140 @@ def canonical_read(r: str, skill: str | None) -> str:
     return f"prayog-skills/skills/{skill}/{m.group(2)}" if m and m.group(1) == skill else r
 
 
+def _template_rx(tpl: str) -> str:
+    """A contract artifact path as a regex; `{id}` is the group `id`."""
+    rx, named = "", False
+    for i, p in enumerate(pm.PLACEHOLDER.split(tpl)):  # literal, placeholder, literal, …
+        if i % 2 == 0:
+            rx += re.escape(p)
+        elif p == "id":
+            rx += "(?P=id)" if named else "(?P<id>[^/]+)"
+            named = True
+        else:
+            rx += "[^/]+"
+    return rx
+
+
 def other_item_paper(rel: str, own: str) -> bool:
-    """`rel` is an item-scoped paper (a contract artifact path with {id}) of another item than `own`. A path one
-    template reads as this item's (docs/solution/{own}-rival.md) is never another's, though a shorter template
-    reads it as item `{own}-rival`'s."""
+    """`rel` is an item-scoped paper (a contract artifact path with {id}) of another item than `own`, in any
+    letter case. A path one template reads as this item's (docs/solution/{own}-rival.md) is never another's,
+    though a shorter template reads it as item `{own}-rival`'s."""
     ids = set()
     for spec in pm.contract()["artifacts"].values():
         tpl = str(spec.get("path") or "")
         if "{id}" not in tpl:
             continue
-        rx, named = "", False
-        for i, p in enumerate(pm.PLACEHOLDER.split(tpl)):  # literal, placeholder, literal, …
-            if i % 2 == 0:
-                rx += re.escape(p)
-            elif p == "id":
-                rx += "(?P=id)" if named else "(?P<id>[^/]+)"
-                named = True
-            else:
-                rx += "[^/]+"
-        m = re.match(rx + ("" if tpl.endswith("/") else "(/|$)"), rel)
+        m = re.match(_template_rx(tpl) + ("" if tpl.endswith("/") else "(/|$)"), rel, re.I)
         if m:
-            ids.add(m.group("id"))
-    return bool(ids) and own not in ids
+            ids.add(m.group("id").casefold())
+    return bool(ids) and own.casefold() not in ids
 
 
-def read_scope(reads, patterns: list[str], own: str, skill: str | None = None, repo_wide: bool = False,
-               siblings: bool = False, meta: str | None = None, design: str | None = None) -> list[str]:
-    """Declared reads within the scope. `patterns` are the reads allowed by name (outside the repo: the PRD, the
-    design papers, a provider's contract). With `repo_wide`, anything in this repo is readable too — its code at
-    any depth, tests, docs, configs — except another item's papers and NEVER_READ. With `skill`, the skill's own
-    package, the shared references and the contract are in scope: a skill tells the agent to read them and to
-    declare every read. Another skill's package, the skills repo's tests and the validators' source stay out
-    (borrowed-answer). With `siblings` (the design lanes, which read the programme's code), a clone beside the
-    repo (`../<repo>/…`) is read under the same rule as this repo. `{meta}` is the
-    meta repo's folder beside this one (pm.meta_name: the sibling holding programme.json, whatever its name) and
-    `{design}` the solution-design repo's (pm.design_name: the repo programme.json gives that role); without one,
-    the reads naming it are out."""
-    errs = []
+# the forbidden kinds: a read outside the scope that is one of these fails the check; any other warns
+REVIEW_PAPERS = ("readiness-report", "evaluation", "solution-evaluation")  # and every `*-review` artifact
+RUNTIMES = {".claude", ".cursor", ".codex", ".agents", ".harness", ".gemini", ".continue", ".aider", ".specstory"}
+CHAT_DIRS = {"agent-transcripts", "transcripts", "chats", "chat", "sessions", "history", "conversations"}
+MEMORY_DIRS = {"memory", "memories", "agent-memory", "agent-memory-local", "memory-bank"}
+
+
+def _spelled(read: str) -> str:
+    """One spelling of a declared path for judging its kind: decoded, `/`-separated (a forge's `owner/name:path`
+    too), with `.`, `..` and doubled separators resolved."""
+    s = unquote(read).strip().replace("\\", "/")
+    s = s.removeprefix("file://").replace(":", "/").strip()
+    return os.path.normpath(s) if s else ""
+
+
+def _private(flat: str) -> bool:
+    """A chat transcript or an agent's memory note. A runtime's saved copy of a command's output
+    (`tool-results/`) is neither."""
+    segs = [x.casefold() for x in flat.split("/") if x]
+    if not segs:
+        return False
+    name = segs[-1]
+    if "agent-transcripts" in segs or "memory-bank" in segs or name == "memory.md" \
+            or name.startswith((".aider.chat", "chat-history")):
+        return True
+    if name.endswith(".jsonl") and ("transcripts" in segs or flat.startswith(("/", "~"))):
+        return True
+    for i, seg in enumerate(segs):
+        if seg not in RUNTIMES:
+            continue
+        rest = segs[i + 1:]
+        if "tool-results" in rest:
+            return False
+        if seg == ".specstory" or (not rest and seg in (".claude", ".cursor", ".codex")) \
+                or set(rest) & (CHAT_DIRS | MEMORY_DIRS) or name.endswith(".jsonl") or rest[:1] == ["projects"]:
+            return True
+    return False
+
+
+def forbidden_read(read: str, own: str) -> bool:
+    """Whether a read outside the scope is of a forbidden kind, however it is spelled: another item's papers,
+    another task's record, a review file, a chat transcript or an agent memory note."""
+    flat = _spelled(read)
+    if _private(flat):
+        return True
+    arts = pm.contract()["artifacts"]
+    own_cf, others, mine = own.casefold(), False, False
+    folders = {"docs"}
+    for name, spec in arts.items():
+        tpl = str(spec.get("path") or "")
+        if "{id}" not in tpl:
+            continue
+        folders.add(tpl[:tpl.index("{")].rstrip("/"))
+        folder = tpl[:tpl.rindex("/")] if "{task}" in tpl or "reviews/" in tpl else ""
+        for t, rx in ((tpl, _template_rx(tpl)), (folder, _template_rx(folder) if folder else "")):
+            m = re.search("(?:^|/)" + rx + "(?=/|$)", flat, re.I) if t else None
+            if not m:
+                continue
+            # every task record and review is out: the run's own one, where allowed, is in its scope
+            if name == "task-record" or name.endswith("-review") or name in REVIEW_PAPERS:
+                return True
+            iid = m.groupdict().get("id", "").casefold()
+            if iid == own_cf or ("{id}-{" in t and iid.startswith(own_cf + "-")):
+                mine = True
+            elif iid:
+                others = True
+    if others and not mine:
+        return True
+    segs = flat.casefold().split("/")
+    if "docs" in segs and (segs[-1] == "review.md" or segs[-1].endswith("-review.md") or "reviews" in segs):
+        return True
+    # a path that names another item, wherever it sits (a saved copy of its papers)
+    kinds = {f.split("-")[0] for f in pm.contract()["item_id"]["formats"].values() if not f.startswith("{")}
+    named = re.findall(rf"(?<![A-Za-z0-9])(?:{'|'.join(sorted(kinds))})-[A-Za-z0-9]+-\d+(?:-\d{{3}})?(?!\d)", flat)
+    if any(n.casefold() != own_cf for n in named):
+        return True
+    # a whole paper folder, or a glob over one, reads every item's papers
+    here = re.sub(r"^(?:\.\./[^/]+/|[~/].*?/(?=(?:docs|contracts)(?:/|$)))", "", flat)
+    if here.casefold() in folders:
+        return True
+    if "*" in here or "?" in here:
+        samples = [pm.PLACEHOLDER.sub(lambda m: "INIT-ZZZ-999" if m.group(1) == "id" else "1", str(a.get("path")))
+                   for a in arts.values() if "{id}" in str(a.get("path") or "")]
+        return any(fnmatch.fnmatch(x, here) for x in samples)
+    return False
+
+
+def _repo_root(at: Path) -> Path | None:
+    return next((p for p in Path(at).resolve().parents if (p / ".git").exists()), None)
+
+
+def _link_target(root: Path, read: str) -> str | None:
+    """Where a read through a symlink lands, relative to the repo; None when it goes through no link."""
+    try:
+        full = os.path.join(root, os.path.expanduser(read))
+        real = os.path.realpath(full)
+        plain = os.path.normpath(os.path.join(os.path.realpath(root), os.path.relpath(full, root)))
+        return None if real == plain else os.path.relpath(real, os.path.realpath(root))
+    except (OSError, ValueError):
+        return None
+
+
+def _matcher(patterns: list[str], own: str, skill: str | None, repo_wide: bool, siblings: bool,
+             meta: str | None, design: str | None):
+    """Whether a path is in the read scope, by name or by where it is (read_scope's arguments)."""
     places = {"{meta}": meta, "{design}": design}
     pats = [p.replace("{own}", own).replace("{meta}", meta or "").replace("{design}", design or "")
             for p in patterns if all(v or k not in p for k, v in places.items())]
@@ -126,16 +225,68 @@ def read_scope(reads, patterns: list[str], own: str, skill: str | None = None, r
         pats += [p.replace("{skill}", skill) for p in SKILL_READS]
 
     def in_repo(r: str) -> bool:
-        return (not r.startswith(("/", "../")) and ":" not in r and ".." not in Path(r).parts
+        return (not r.startswith(("/", "../", "~")) and ":" not in r and ".." not in Path(r).parts
                 and not any(fnmatch.fnmatch(r, p) for p in NEVER_READ) and not other_item_paper(r, own))
+
     def beside(r: str) -> bool:
         parts = r.split("/", 2)
         return len(parts) == 3 and parts[0] == ".." and parts[1] not in ("", ".", "..") and in_repo(parts[2])
+
+    return lambda r: (any(fnmatch.fnmatch(r, p) for p in pats) or (repo_wide and in_repo(r))
+                      or (siblings and beside(r)))
+
+
+def _judge(r: str, matches, own: str, root: Path | None) -> str:
+    """'' for a read in scope, 'forbidden' or 'outside'. A path is in scope only if it still is once resolved."""
+    plain = os.path.normpath(r) if r else r
+    target = _link_target(root, plain) if root and r else None
+    if target and forbidden_read(target, own) and not matches(target):
+        return "forbidden"
+    flat = _spelled(r)
+    disguised = flat != r and not matches(flat) and forbidden_read(r, own)
+    if matches(r) and matches(plain) and not disguised:
+        return ""
+    return "forbidden" if forbidden_read(r, own) else "outside"
+
+
+def in_read_scope(read: str, patterns: list[str], own: str, skill: str | None = None, repo_wide: bool = False,
+                  siblings: bool = False, meta: str | None = None, design: str | None = None) -> bool:
+    """Whether one path is in the read scope (read_scope's arguments); says and warns nothing."""
+    matches = _matcher(patterns, own, skill, repo_wide, siblings, meta, design)
+    return not _judge(canonical_read(read, skill), matches, own, None)
+
+
+def read_scope(reads, patterns: list[str], own: str, skill: str | None = None, repo_wide: bool = False,
+               siblings: bool = False, meta: str | None = None, design: str | None = None,
+               at: Path | None = None) -> list[str]:
+    """The refusals of the declared reads. `patterns` are the reads allowed by name (outside the repo: the PRD,
+    the design papers, a provider's contract). With `repo_wide`, anything in this repo is readable too — its
+    code at any depth, tests, docs, configs — except another item's papers and NEVER_READ. With `skill`, the
+    skill's own package, the shared references and the contract are in scope: a skill tells the agent to read
+    them and to declare every read. With `siblings` (the design lanes, which read the programme's code), a clone
+    beside the repo (`../<repo>/…`) is read under the same rule as this repo. `{meta}` is the meta repo's folder
+    beside this one (pm.meta_name: the sibling holding programme.json, whatever its name) and `{design}` the
+    solution-design repo's (pm.design_name: the repo programme.json gives that role); without one, the reads
+    naming it are out.
+
+    A read outside the scope is refused (borrowed-answer) when it is of a forbidden kind (forbidden_read);
+    any other raises a read-outside-scope warning, which the paper's reviewer answers. `at` is the paper: the
+    warning names it, and a symlink in its repo is followed."""
+    matches = _matcher(patterns, own, skill, repo_wide, siblings, meta, design)
+    root = _repo_root(at) if at else None
+    paper = skill or "the paper"
+    if at:
+        full = Path(at).resolve()
+        paper = full.relative_to(root).as_posix() if root else full.name
+    errs = []
     for r in reads if isinstance(reads, list) else []:
         r = canonical_read(r, skill) if isinstance(r, str) else r
-        if not isinstance(r, str) or not (any(fnmatch.fnmatch(r, p) for p in pats) or (repo_wide and in_repo(r))
-                                          or (siblings and beside(r))):
+        verdict = _judge(r, matches, own, root) if isinstance(r, str) else "forbidden"
+        if verdict == "forbidden":
             errs.append(f"borrowed-answer: read {r!r} is outside the read scope")
+        elif verdict:
+            pm._WARNINGS.append(f"read-outside-scope: {paper} read {r!r}, outside the read scope — the reviewer "
+                                f"answers in one line whether it influenced the work (yes is a blocking finding)")
     return errs
 
 
@@ -162,12 +313,12 @@ SUPPORT_READS = {"write-solution-red": ["prayog-skills/skills/community/strategy
                                         "prayog-skills/skills/write-solution/references/solution-schema.md"]}
 
 
-def design_reads(m: dict, own: str, skill: str) -> list[str]:
-    """A design paper declares what it read (`read`, #246 D16): anything in its repo or a clone beside it except
-    another item's papers, the harness and the agent runtimes (`borrowed-answer`)."""
+def design_reads(m: dict, own: str, skill: str, at: Path | None = None) -> list[str]:
+    """A design paper declares what it read (`read`, #246 D16): anything in its repo or a clone beside it is in
+    scope except another item's papers, the harness and the agent runtimes (read_scope)."""
     if not isinstance(m.get("read"), list):
         return ["bad-manifest: read lists every file read (the repo's own paths, a clone beside it as ../<repo>/…)"]
-    return read_scope(m["read"], SUPPORT_READS.get(skill, []), own, skill, repo_wide=True, siblings=True)
+    return read_scope(m["read"], SUPPORT_READS.get(skill, []), own, skill, repo_wide=True, siblings=True, at=at)
 
 
 def code_access_problems(m: dict) -> list[str]:

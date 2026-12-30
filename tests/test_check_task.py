@@ -19,7 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
+from prayog import manifest as pm
 from prayog.commands import check
+from prayog.rules.papers import task as task_lint
 from prayog.rules.gates import task as task_gate
 from test_build_lane import HAPPY, ID, Base  # noqa: E402
 
@@ -89,9 +91,11 @@ class BuilderReadsTest(Base):
                                        ".claude/skills/open-pr/SKILL.md",
                                        "prayog-skills/skills/forge/open-pr/SKILL.md", "CLAUDE.md", "../CLAUDE.md"), [])
 
-    def test_other_skills_and_the_harness_stay_out(self) -> None:
+    def test_other_skills_and_the_harness_are_not_refused(self) -> None:
+        """Outside the scope, but no forbidden kind: listed for the reviewer (test_read_warnings)."""
         for r in (".claude/skills/review-change/SKILL.md", "prayog-skills/prayog/rules/papers/task.py"):
-            self.assertEqual(len(self.findings(r)), 1, r)
+            self.assertEqual(self.findings(r), [], r)
+            self.assertFalse(pm.in_read_scope(r, task_lint.FIXED_READS, ID, "build-task"), r)
 
     def test_the_own_change_review_is_in_scope_and_another_tasks_is_not(self) -> None:
         self.assertEqual(self.findings(f"docs/spec/{ID}/reviews/TSK-W1-01.md"), [])

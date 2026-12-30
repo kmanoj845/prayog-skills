@@ -19,6 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+sys.path.insert(0, str(ROOT / "tests"))
+from support import read_warnings
 from prayog.rules.papers import adr as adr_lint
 from prayog.rules.papers import ground as ground_lint
 from prayog.rules.papers import spec_review as review_lint
@@ -117,15 +119,17 @@ class SpecLaneTest(unittest.TestCase):
 
     def test_the_tests_writer_learns_the_harness_from_grounding(self) -> None:
         """#17: no fixed tests/README.md — the harness (test command, where tests live) is the grounding
-        report's; a README outside the read scope is a borrowed answer."""
+        report's; a README outside the read scope is a warning."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             shutil.copytree(SPEC, root, dirs_exist_ok=True)
             cov = root / "fx-api" / "docs" / "spec" / ID / "test-cases.md"
             self.assertNotIn("borrowed-answer", [e.split(":")[0] for e in tests_lint.lint(cov)])
+            read_warnings()
             apply(root, {"file": f"fx-api/docs/spec/{ID}/test-cases.md", "op": "manifest-append",
                          "path": ["read"], "value": "tests/README.md"})
-            self.assertIn("borrowed-answer", [e.split(":")[0] for e in tests_lint.lint(cov)])
+            self.assertNotIn("borrowed-answer", [e.split(":")[0] for e in tests_lint.lint(cov)])
+            self.assertIn("'tests/README.md'", " ".join(read_warnings()))
 
     def test_next_block_follows_the_workflow(self) -> None:
         from prayog import manifest as pm
@@ -189,7 +193,10 @@ class SpecLaneTest(unittest.TestCase):
                 shutil.copytree(FIX / "base", root)
                 for e in case.get("edits", []):
                     apply(root, e)
+                read_warnings()
                 findings = RUN[case["run"]](root / case["target"])
+                if case.get("warns"):
+                    self.assertTrue(read_warnings(), f"{case['name']}: no read-outside-scope warning")
                 want = case.get("expect")
                 if want is None:
                     self.assertEqual(findings, [], f"{case['name']}: expected clean, got {findings[:3]}")
@@ -223,8 +230,10 @@ class ConsumerReadsProviderSpecTest(unittest.TestCase):
 
     def test_a_provider_may_not(self) -> None:
         with tempfile.TemporaryDirectory() as d:
+            read_warnings()
             errs = spec_lint.lint(self.package(d, "provider"))
-            self.assertIn(f"borrowed-answer: read {self.PROVIDER!r} is outside the read scope", errs)
+            self.assertFalse([e for e in errs if e.startswith("borrowed-answer")], errs)
+            self.assertIn(repr(self.PROVIDER), " ".join(read_warnings()))
 
 
 class GroundingQuestionTest(unittest.TestCase):

@@ -49,7 +49,7 @@ Findings:
   wrong-verdict      verdict or outcome differs from what the facts require (an answered item that
                      changes_solution rejects the signed solution: the outcome is failed)
   bad-handoff        handoff does not match the outcome and the workflow
-  borrowed-answer    a declared read outside the read scope
+  borrowed-answer    a forbidden kind of read outside the scope (others warn: read-outside-scope)
 Exit 0 when clean, 1 otherwise. Stdlib only.
 """
 from __future__ import annotations
@@ -254,7 +254,7 @@ def lint(path: Path) -> list[str]:
                     f"{outcome} — stop and raise it to the solution's owner (/correct-course)")
     errs += pm.check_handoff(m, SKILL, outcome)
 
-    errs += pm.read_scope(m.get("read"), FIXED_READS + pm.DESIGN_READS, own, SKILL, repo_wide=True,
+    errs += pm.read_scope(m.get("read"), FIXED_READS + pm.DESIGN_READS, own, SKILL, at=path, repo_wide=True,
                           meta=pm.meta_name(repo), design=pm.design_name(repo))
     return list(dict.fromkeys(errs))
 

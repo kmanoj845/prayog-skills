@@ -33,7 +33,7 @@ Findings:
   unnumbered-reasons / unanchored-reason
                     reasons without id and text, or citing no row
   bad-handoff       handoff does not match the outcome and the workflow
-  borrowed-answer   a declared read outside the read scope
+  borrowed-answer   a forbidden kind of read outside the scope (others warn: read-outside-scope)
 Exit 0 when clean, 1 otherwise. Stdlib only.
 """
 from __future__ import annotations
@@ -88,8 +88,8 @@ def lint(path: Path) -> list[str]:
             errs.append(f"bad-severity: an {rid} FAIL is always critical ({CRITICAL_WHY[rid]})")
         s10_fail |= rid == "S10" and v == "FAIL"
         critical |= v == "FAIL" and sev == "critical"
-        in_scope = isinstance(src, str) and pm.read_scope([src], scope, own, repo_wide=True, meta=meta,
-                                                                design=design) == []
+        in_scope = isinstance(src, str) and pm.in_read_scope(src, scope, own, repo_wide=True, meta=meta,
+                                                          design=design)
         body = (repo / src).read_text(encoding="utf-8", errors="replace") \
             if in_scope and ".." not in Path(src).parts and (repo / src).is_file() else None
         if pm.blank(quote) or body is None or squash(quote) not in squash(body):
@@ -157,7 +157,8 @@ def lint(path: Path) -> list[str]:
     else:
         errs += [f"unanchored-reason: reason {r.get('id')} names no rows (rows: [S1, …])"
                  for r in reasons if not (r.get("rows") and set(map(str, r["rows"])) <= set(ROWS)) and not lint_errs]
-    errs += pm.read_scope(m.get("read"), scope, own, SKILL, repo_wide=True, meta=meta, design=design)
+    errs += pm.read_scope(m.get("read"), scope, own, SKILL, repo_wide=True, meta=meta, design=design,
+                          at=path)
     return list(dict.fromkeys(errs))
 
 

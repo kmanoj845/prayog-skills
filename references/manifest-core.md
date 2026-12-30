@@ -33,11 +33,20 @@ question log, dropped at the prd gate). Anything else is `bad-forge`.
 
 | Key | Rule |
 |---|---|
-| `read` | every file read, within the skill's read scope (`borrowed-answer`); the skill's own package (`prayog-skills/skills/{skill}/…`), `prayog-skills/references/*` and the contract are always in scope — declare them; another skill's package, the skills repo's `tests/` and the validators' source never are |
+| `read` | every file read, within the skill's read scope (`borrowed-answer`); the skill's own package (`prayog-skills/skills/{skill}/…`), `prayog-skills/references/*` and the contract are always in scope — declare them; another skill's package, the skills repo's `tests/` and the validators' source never are (§ Reads outside the scope) |
 | `decisions[]` | `{id, kind, source_stage, q}`. `kind` is a contract `decision_kinds` key; `source_stage` is a contract `manifest.source_stages` key; `q` names the question that settled it |
 | questions | the skill's question log or `questions[]`: each question carries the contract `records.question.fields`, including `applies-to` (the candidate `n`s an answer binds) |
 | `estimate` | (a lane that sizes the work) `{weeks, calendar}`, each part optional and best effort: `weeks` whole weeks, `calendar` an ISO week range written start–end (`2027-W05–2027-W12`). A missing estimate reads "not estimated"; only a malformed one is refused (`malformed-weeks`). The gate summary shows the appetite, every lane's estimate and the actual weeks side by side; nothing compares them, and a mismatch is never refused. The actual weeks are never written: they come from merge dates on the forge |
 | `handoff` | `{stage, outcome}` — `stage` is this skill, `outcome` is what the artifact says. Never `next`: where an outcome leads is the contract's, derived (`bad-handoff`) |
+
+## Reads outside the scope
+
+A declared read outside the step's read scope is refused (`borrowed-answer`)
+only when it is another item's paper, another task's record, a review file (a
+review, a readiness report or an evaluation), a chat transcript or an agent's
+memory note, however the path is spelled. Any other read outside the scope is a
+warning (`read-outside-scope`): the check passes and lists it, and the paper's
+reviewer answers it. Read only what the scope names all the same.
 
 ## Decision ownership
 

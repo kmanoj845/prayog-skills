@@ -80,7 +80,7 @@ Findings:
                         the round ledger is incomplete, or the loop reached its cap
                         (workflow loop.max-rounds) without the PM's escalation, was
                         extended twice, or accepts failing rows without their risk
-  borrowed-answer       a declared read outside the read scope
+  borrowed-answer       a forbidden kind of read outside the scope (others warn: read-outside-scope)
   decision-packet       the decision packet (decisions.md) fails questions_lint
   unasked-kill-assumption
                         an open kill assumption (kills_shape) no question asks:
@@ -731,7 +731,7 @@ def lint(path: Path, gate: str | None = None) -> list[str]:
     for q in qblocks:
         errs += pm.intake_cite_problems(q["id"], q["fields"].get("rests-on", ""), bool(q["fields"].get("context-gap")),
                                         intake)
-    errs += pm.read_scope(m.get("read"), READ_SCOPE, own, SKILL)
+    errs += pm.read_scope(m.get("read"), READ_SCOPE, own, SKILL, at=path)
     return list(dict.fromkeys(errs))
 
 

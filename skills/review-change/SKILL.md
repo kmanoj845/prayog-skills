@@ -104,6 +104,13 @@ is wrong, and the fix. `REQ-04 blocking: the cache call has no timeout;
 BEH-04 says a slow store returns an empty list within 300 ms — add the
 timeout and a test for TCS-007.` A finding with no id is not posted.
 
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog check build-task {id}
+--task {task}` lists on the task record, answer in one line: did the read
+influence the work? Put the line in the review comment. "Yes" is a blocking
+finding.
+
 ## Review block
 
 The review body ends with one fenced `yaml` block:
@@ -166,7 +173,9 @@ which marks the record `resolved` and continues.
 
 Read only what step 5 names, `.github/prayog/policy.json`, `AGENTS.md` and
 `README.md`. Never another task's record, other items' specs, chat or agent
-transcripts, or the builder's reasoning (`borrowed-answer`).
+transcripts, or the builder's reasoning
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope).
 
 ## End of run
 

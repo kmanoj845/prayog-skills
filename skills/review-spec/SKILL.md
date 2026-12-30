@@ -97,7 +97,15 @@ grounding names a contract this repo consumes, the provider repo's
 it: `../<provider>/…` or `<owner>/<provider>:…`). Never other
 initiatives' papers, chat or agent transcripts — including the
 session that wrote this spec — or the skills repo's `tests/`
-(`borrowed-answer`). Declare every file read in the manifest `read` list.
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Declare every file read in the manifest `read` list.
+
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog lint spec` and `prayog lint
+tests` list, answer in one line: did the read influence the work? Put the line
+in the report, above its manifest. "Yes" is a blocking finding: the row it
+bears on fails, `critical`.
 
 ## Next step
 

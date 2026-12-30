@@ -79,7 +79,7 @@ Findings:
                          changed adjacent lines) with fewer than three options, so the
                          decider cannot accept part of it
   parked-without-owner   a parked check without who, by when and what if no
-  borrowed-answer        a declared read outside the read scope
+  borrowed-answer        a forbidden kind of read outside the scope (others warn: read-outside-scope)
 Exit 0 when clean, 1 otherwise. Stdlib only.
 """
 from __future__ import annotations
@@ -426,7 +426,7 @@ def lint(path: Path) -> list[str]:
             if not entry or any(empty(entry.get(k)) for k in ("who", "by", "if_no")):
                 errs.append(f"parked-without-owner: {c} needs a parked entry with who, by, if_no")
 
-    errs += pm.read_scope(need("read", list), READ_SCOPE, path.stem, SKILL)
+    errs += pm.read_scope(need("read", list), READ_SCOPE, path.stem, SKILL, at=path)
     errs += uncarried_reshape(path, m)
     return list(dict.fromkeys(errs))
 

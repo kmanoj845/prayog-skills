@@ -17,7 +17,7 @@ Manifest: {item, contract, version, round, rows: [{id: I1..I5, verdict: PASS | F
 Findings:
   unasked-consumer    an unread consumer without its fit question (contract-fit) in the contract's log
   unowned-question    (as write-contract) a question in the contract's log that does not name its owner
-  borrowed-answer     a declared read outside the read scope (another item's papers, the harness, transcripts)
+  borrowed-answer     a forbidden kind of read outside the scope (others warn: read-outside-scope)
   leaked-brief        no judge {mode: new-chat | sub-agent}, or a sub-agent brief carrying more than the fixed one
   no-code-access      no code-access source named (references/code-access.md; contract code_access.sources)
   bad-manifest / bad-stamp-lane / missing-row / wrong-next-step / bad-handoff (as review-solution)
@@ -75,7 +75,7 @@ def lint(path: Path) -> list[str]:
                                 "solution", cpath)
     errs += lerrs
     errs += pm.code_access_problems(m)
-    errs += pm.design_reads(m, item, SKILL)
+    errs += pm.design_reads(m, item, SKILL, at=path)
     errs += pm.judge_context(m, SKILL, f"{item} --contract {cid}")
     errs += pm.judge_close(m, ROWS, SKILL, want)
     return errs

@@ -532,6 +532,8 @@ def gate_main(argv: list[str], module: str, doc: str) -> int:
             refuse += unconfined
         for r in refuse:
             print(f"REFUSE  {r}")
+        for w in warnings():
+            print(f"WARN  {w}")
         for d in drops if not refuse else []:
             print(f"drop: {d}")
         for r in (mod.accepted_risks(iid, kind, repo, gate) if kind and hasattr(mod, "accepted_risks") else []) \

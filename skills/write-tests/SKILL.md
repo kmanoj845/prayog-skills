@@ -78,7 +78,9 @@ for `/review-spec`, not a reason to change it here.
 Read only: `docs/spec/{id}/` (spec, work-manifest), `docs/grounding/{id}/`
 (its `harness` says how this repo runs its tests and
 where it keeps them). Never other initiatives' papers, chat or agent
-transcripts, or the skills repo's `tests/` (`borrowed-answer`). Declare every
+transcripts, or the skills repo's `tests/`
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Declare every
 file read in the manifest `read` list.
 
 ## End of run

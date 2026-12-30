@@ -9,7 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+sys.path.insert(0, str(ROOT / "tests"))
 from prayog import manifest as pm
+from support import read_warnings
 
 LANE = ["docs/prd/{own}/*.md", "docs/readiness/{own}/*"]
 
@@ -21,11 +23,20 @@ class ReadScopeTest(unittest.TestCase):
                  "docs/prd/INIT-X-001/1.md"]
         self.assertEqual(pm.read_scope(reads, LANE, "INIT-X-001", "run-readiness"), [])
 
+    def assert_warned(self, read: str, *args) -> None:
+        """Outside the scope, but no forbidden kind: no refusal, one warning."""
+        read_warnings()
+        self.assertEqual(pm.read_scope([read], *args), [])
+        self.assertEqual(len(read_warnings()), 1, read)
+
     def test_borrowed_reads_stay_out(self) -> None:
+        with self.subTest(read="another item's report"):
+            self.assertTrue(pm.read_scope(["docs/readiness/INIT-X-999/report.md"], LANE, "INIT-X-001",
+                                          "run-readiness"))
         for r in ("prayog-skills/skills/write-prd/SKILL.md", "prayog-skills/tests/fixtures/x.md",
-                  "prayog-skills/bin/prayog lint readiness", "docs/readiness/INIT-X-999/report.md"):
+                  "prayog-skills/bin/prayog lint readiness"):
             with self.subTest(read=r):
-                self.assertTrue(pm.read_scope([r], LANE, "INIT-X-001", "run-readiness"))
+                self.assert_warned(r, LANE, "INIT-X-001", "run-readiness")
 
     def test_the_skill_read_through_a_runtime_link_is_the_same_file(self) -> None:
         """walk 216 (R76): .claude/skills/<skill>/… was refused while prayog-skills/skills/<skill>/… passed."""
@@ -36,10 +47,10 @@ class ReadScopeTest(unittest.TestCase):
                 self.assertEqual(pm.read_scope([r], LANE, "INIT-X-001", skill), [])
         for r in (".claude/skills/write-prd/SKILL.md", ".claude/settings.json", ".claude/skills/run-readiness"):
             with self.subTest(read=r):
-                self.assertTrue(pm.read_scope([r], LANE, "INIT-X-001", "run-readiness"))
+                self.assert_warned(r, LANE, "INIT-X-001", "run-readiness")
 
     def test_without_a_skill_only_the_lane_scope(self) -> None:
-        self.assertTrue(pm.read_scope(["prayog-skills/references/question-message.md"], LANE, "INIT-X-001"))
+        self.assert_warned("prayog-skills/references/question-message.md", LANE, "INIT-X-001")
 
     def test_every_lane_validator_passes_its_skill(self) -> None:
         for name in ("outline", "prd", "readiness", "evaluate", "ground", "spec", "tests", "spec_review"):
@@ -54,8 +65,9 @@ class ReadScopeTest(unittest.TestCase):
         for mod, skill in ((outline, "write-outline"), (prd, "write-prd"), (readiness, "run-readiness")):
             with self.subTest(step=skill):
                 self.assertEqual(pm.read_scope(["brief"], mod.READ_SCOPE, "INIT-X-001", skill), [])
-                for r in ("brief:CONTEXT.md", "CONTEXT.md", "../notes/CONTEXT.md", "docs/outline/INIT-X-999.md"):
-                    self.assertTrue(pm.read_scope([r], mod.READ_SCOPE, "INIT-X-001", skill), r)
+                for r in ("brief:CONTEXT.md", "CONTEXT.md", "../notes/CONTEXT.md"):
+                    self.assert_warned(r, mod.READ_SCOPE, "INIT-X-001", skill)
+                self.assertTrue(pm.read_scope(["docs/outline/INIT-X-999.md"], mod.READ_SCOPE, "INIT-X-001", skill))
 
 
 if __name__ == "__main__":

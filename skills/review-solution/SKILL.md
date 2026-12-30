@@ -56,6 +56,13 @@ in the manifest's `sources` at the commit read, and what was not as it should be
 Declare every file read in `read` (`prayog-skills/references/code-access.md` §
 Read scope; `borrowed-answer`).
 
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog lint solution` lists on the
+paper under review, answer in one line: did the read influence the work? Put
+the line in the report, above its manifest. "Yes" is a blocking finding: the
+row it bears on fails, `critical`.
+
 ## Rows
 
 | Row | Pass when |

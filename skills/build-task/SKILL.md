@@ -187,7 +187,9 @@ only: a source module outside the task's files and `code-paths` is out of
 scope even to build a test client; when a case needs one, ask a task-scope
 question so the spec's `context.code-paths` names it. Never another task's
 record, other items' specs, chat or agent transcripts, or the skills repo's
-`tests/` (`borrowed-answer`). Run the validators; do not read their source. Declare
+`tests/`
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Run the validators; do not read their source. Declare
 every file read in the record's `read` list.
 
 ### Question message

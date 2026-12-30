@@ -52,7 +52,8 @@ JSON (schema_version 1):
   (references/next-step.md § End); `next` carries the same lines. A gate's check states its facts and
   drops — the gate is signed by its decider team approving the pull request's head after the drop (the --ref
   re-check at the drop's head names that head).
-  warnings: a rule newer than the artifact's stamp (stamp.since) — not a finding
+  warnings: not findings — a rule newer than the artifact's stamp (stamp.since), a read outside the scope that
+  the paper's reviewer answers (read-outside-scope), …
 
 When the item ticket carries the hold label (read through gh; contract
 `hold`), nothing is checked: it prints only `HELD  …` (JSON: verdict HELD,

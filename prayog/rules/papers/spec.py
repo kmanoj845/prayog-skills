@@ -53,7 +53,7 @@ Findings:
                          artifacts.migration-plan.kinds) without docs/migration/{id}.md,
                          or one missing a stated steps / undo / check section
   bad-handoff            handoff does not match the workflow
-  borrowed-answer        a declared read outside the read scope
+  borrowed-answer        a forbidden kind of read outside the scope (others warn: read-outside-scope)
 Exit 0 when clean, 1 otherwise. Stdlib only.
 """
 from __future__ import annotations
@@ -387,7 +387,7 @@ def lint(path: Path) -> list[str]:
         errs.append("bad-manifest: round must be an int >= 1 (bump it when revising after review findings)")
     errs += pm.check_handoff(m, SKILL, "pass")
     scope = FIXED_READS + pm.DESIGN_READS + pm.consumer_reads(repo, own)
-    errs += pm.read_scope(m.get("read"), scope, own, SKILL, repo_wide=True, meta=pm.meta_name(repo),
+    errs += pm.read_scope(m.get("read"), scope, own, SKILL, at=path, repo_wide=True, meta=pm.meta_name(repo),
                           design=pm.design_name(repo))
     return list(dict.fromkeys(errs))
 

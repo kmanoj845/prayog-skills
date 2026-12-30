@@ -505,7 +505,7 @@ class Lane(LaneFixture):
                          (f"docs/solution/{ID}/2.md", True), (f"docs/solution/{ID}-questions.md", True),
                          ("docs/solution/INIT-TST-009/2.md", False),
                          ("../tst-api/docs/spec/INIT-TST-009/spec.md", False), ("docs/solution/INIT-TST-009.md", False),
-                         (".claude/projects/x.jsonl", False), ("../tst-api/prayog-skills/tests/x.py", False)):
+                         (".claude/projects/x.jsonl", False), ("../tst-api/prayog-skills/tests/x.py", True)):   # harness: a warning
             rev.write_text(text.replace('"read": []', '"read": ' + json.dumps([read])))
             self.assertEqual("borrowed-answer" in lint(), not ok, read)
 
@@ -635,11 +635,14 @@ class SpecLaneReads(unittest.TestCase):
         from prayog import manifest as pm
         read = ["../hub/docs/solution/INIT-TST-001.md"]
         self.assertEqual(pm.read_scope(read, pm.DESIGN_READS, "INIT-TST-001", design="hub"), [])
+        def out(reads, **places):   # this item's own paper in a folder the scope does not name: a warning
+            pm.warnings()
+            self.assertEqual(pm.read_scope(reads, pm.DESIGN_READS, "INIT-TST-001", **places), [])
+            self.assertIn("read-outside-scope: ", " ".join(pm.warnings()))
         for other in ("other-design", "meta"):
-            self.assertTrue(pm.read_scope([f"../{other}/docs/solution/INIT-TST-001.md"], pm.DESIGN_READS,
-                                          "INIT-TST-001", meta="meta", design="hub"))
-        self.assertTrue(pm.read_scope(read, pm.DESIGN_READS, "INIT-TST-001", meta="hub"))
-        self.assertTrue(pm.read_scope(read, pm.DESIGN_READS, "INIT-TST-001"))
+            out([f"../{other}/docs/solution/INIT-TST-001.md"], meta="meta", design="hub")
+        out(read, meta="hub")
+        out(read)
 
 
 class RepoLayout(unittest.TestCase):
@@ -656,8 +659,11 @@ class RepoLayout(unittest.TestCase):
     def test_a_repos_own_code_is_readable_at_any_depth_but_not_another_items_papers(self):
         self.assertEqual(pm.read_scope(["notify/mail.py", "app/orders/[id]/page.tsx", "docs/grounding/INIT-TST-001/solution.md"],
                                        [], "INIT-TST-001", repo_wide=True), [])
-        for r in ("docs/spec/INIT-TST-002/spec.md", "prayog-skills/bin/prayog check", ".claude/projects/x.jsonl"):
+        for r in ("docs/spec/INIT-TST-002/spec.md", ".claude/projects/x.jsonl"):
             self.assertTrue(pm.read_scope([r], [], "INIT-TST-001", repo_wide=True), r)
+        pm.warnings()
+        self.assertEqual(pm.read_scope(["prayog-skills/bin/prayog check"], [], "INIT-TST-001", repo_wide=True), [])
+        self.assertIn("read-outside-scope: ", " ".join(pm.warnings()))
 
 
 class NoLaneWritesIntoASignedPrd(unittest.TestCase):
@@ -671,5 +677,7 @@ class NoLaneWritesIntoASignedPrd(unittest.TestCase):
         self.assertNotIn("spec-review", pm.source_stages())
         self.assertTrue(pm.read_scope(["../x-web/docs/spec/INIT-TST-001/review.md"], prd_lint.READ_SCOPE,
                                       "INIT-TST-001"))
-        self.assertTrue(pm.read_scope(["../x-api/docs/grounding/INIT-TST-001/questions.md"], prd_lint.READ_SCOPE,
-                                      "INIT-TST-001"))
+        pm.warnings()   # a later lane's question log is no review: listed for the reviewer
+        self.assertEqual(pm.read_scope(["../x-api/docs/grounding/INIT-TST-001/questions.md"], prd_lint.READ_SCOPE,
+                                       "INIT-TST-001"), [])
+        self.assertIn("read-outside-scope: ", " ".join(pm.warnings()))

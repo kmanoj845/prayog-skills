@@ -29,7 +29,7 @@ Frontmatter: the stamp (`SKILL.md` § Stamp). Sections, in order:
 | `files[]` | every file in this repo the task touched, tests included; each in the task's declared files, a case test, or in an answered `task-scope` deviation's `files` (`out-of-scope-file`, `unrecorded-file`) |
 | `commits[]` | the task's commits (shas); in a checkout, every file they change is in `files` (`unknown-commit`, `unrecorded-file`) |
 | `deviations[]` | `{q, kind, decision, answered_by?, files?}`: `q` the question id, `kind` a build-lane (or product) decision kind; an `ask: always` kind names the owner who answered (`answered_by`, `unasked-owner-decision`); an escalation kind is never a deviation (`escalation-not-deviation`) |
-| `read[]` | every file read, within the read scope (`borrowed-answer`) |
+| `read[]` | every file read, within the read scope (`borrowed-answer`, `read-outside-scope`: `prayog-skills/references/manifest-core.md` § Reads outside the scope) |
 | `sources[]` | `{artifact, repo, path, commit, status}` for each upstream read: `work-manifest`, `test-cases`, the `plan`, and each `contract` the wave needs, at the commit `prayog upstream build-task` prints; `status` is `signed`, `unsigned`, `stale`, `partial` or `missing` (`missing-source`, `bad-source`) |
 | `callouts[]` | what a source not `signed` means for this task (`uncalled-out`); `[]` when none |
 | `handoff` | `{stage: build-task, outcome}`; `pass` with `forge {title, head_ref, base_ref, body-from, includable}`; never `next` (`bad-handoff`) |

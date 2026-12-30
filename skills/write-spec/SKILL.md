@@ -143,7 +143,8 @@ for that contract's interface (declare it as `../<provider>/docs/spec/{id}/spec.
 from a clone, or `<owner>/<provider>:docs/spec/{id}/spec.md` through the
 forge). Never other initiatives' specs,
 chat or agent transcripts, or the skills repo's `tests/`
-(`borrowed-answer`). Run the validators; do not read their source. Declare
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Run the validators; do not read their source. Declare
 every file read in the manifest `read` list.
 
 ### Question message

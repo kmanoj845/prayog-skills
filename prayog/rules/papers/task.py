@@ -44,7 +44,8 @@ Findings:
   wrong-flow          the record's flow is not the kind flow's
   bad-branch / bad-base     the task branch or its base is not the contract's
   bad-handoff / bad-forge   handoff does not match the workflow / forge baton
-  borrowed-answer     a declared read outside the task's read scope (the scope
+  borrowed-answer     a forbidden kind of read outside the task's read scope (others
+                      warn: read-outside-scope; the scope
                       includes the files earlier tasks create: an earlier wave,
                       or a transitive depends_on)
   missing-source      a contract the task's wave needs is not in the record's
@@ -369,7 +370,7 @@ def lint(path: Path) -> list[str]:
     ctx = spec.get("context") or {}
     scope += [str(p) for k in ("code-paths", "adrs") for p in ctx.get(k) or []]
     scope += earlier_creates(repo, iid, task)
-    errs += pm.read_scope(m.get("read"), scope, iid, SKILL)
+    errs += pm.read_scope(m.get("read"), scope, iid, SKILL, at=path)
     return list(dict.fromkeys(errs))
 
 
