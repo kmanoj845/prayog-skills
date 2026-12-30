@@ -57,7 +57,12 @@ papers happens on the branch before you run this skill.
    person confirms before the pull request is opened or updated (chat yes /
    UI); a content skill's recommendation is not that confirmation. `agent` —
    the agent running the lane opens or updates it without asking.
-10. Tool-neutral Forge tooling (`gh`, REST, …) — examples only.
+10. Tool-neutral Forge tooling (`gh`, REST, …) — examples only. Some `gh` versions fail `gh pr edit`, or
+    open a pull request without adding its team reviewer, on a GitHub API it has dropped. Read the pull request
+    back; do what is missing through REST: the description with `gh api -X PATCH repos/{owner}/{repo}/pulls/{n}`,
+    the team with `gh api -X POST repos/{owner}/{repo}/pulls/{n}/requested_reviewers -f
+    'team_reviewers[]=<team>'`, a label with `gh api -X POST repos/{owner}/{repo}/issues/{n}/labels -f
+    'labels[]=<label>'`.
 11. A held item is paused: `prayog check` prints `HELD` (exit 3) — say so and
     end the run (no stop comment; `prayog-skills/references/stop.md`).
 12. **Ticket lines, never a closing keyword.** The description starts with

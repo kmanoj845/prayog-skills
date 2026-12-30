@@ -112,7 +112,8 @@ is its first comment.
 
 ## NON-NEGOTIABLE
 
-1. Write only `docs/plan/{id}-review.md`.
+1. Write only `docs/plan/{id}-review.md`, the questions you ask, and, for an accepted row, that row added to the
+   signed paper's `callouts` (nothing else in that paper).
 2. Every row has a verdict and a quote; the critical path is named.
 3. The outcome follows the table; never choose it.
 4. Fresh context only.

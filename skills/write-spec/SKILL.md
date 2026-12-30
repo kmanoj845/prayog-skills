@@ -123,9 +123,9 @@ Follow these steps in order. They are not advice.
    does on each answer.
 9. **Acceptance tests.** At least one `ACT-nn` per in-scope REQ: given /
    when / then and the proof kind.
-10. **Waves and tasks.** Self-contained tasks: each names the files it
-   touches, the context a builder loads (and only that), its dependencies,
-   observable exit criteria and a proof command.
+10. **Waves and tasks.** Size each task as § Task size says. Self-contained
+   tasks: each names the files it touches, the context a builder loads (and
+   only that), its dependencies, observable exit criteria and a proof command.
 11. **Write** `spec.md` with its `## manifest`, `manifest.yaml` (JSON form),
    the ADR files and, for a kind that carries one, the migration plan
    ([references/spec-schema.md](references/spec-schema.md)). Publish your best-effort `estimate` (this repo's work, in `manifest.yaml`) as `prayog-skills/references/manifest-core.md` § Shared fields defines it; leave it out when you cannot size it.
@@ -137,6 +137,29 @@ Follow these steps in order. They are not advice.
 If a decision would change what a user sees, stop: it is a product item
 the grounding missed. It goes back to the grounding, which routes it to the
 PRD; do not decide it here.
+
+### Task size
+
+A task is one behaviour that a user or calling system can observe, in one repo,
+delivered in one pull request. It includes its code, tests, documents, settings
+and any setup it needs.
+
+Never a task on its own: setup, tests, documents, user-interface checks, or a single
+layer (a table, a route or a screen).
+
+Start with one task per behaviour per repo. Split only if:
+
+- the code is in a different repo;
+- the change is sensitive (sign-in, access, money, personal data, or it changes
+  data already stored);
+- it is too big to review (over about 800 lines of product code, not counting
+  tests or generated files); or
+- other work cannot start until it is merged, and a signed contract does not
+  remove the wait.
+
+Each split names which of these justifies it (in the spec's `waves` section),
+leaves each part working and testable on its own, and still cuts by behaviour,
+never by layer.
 
 ### Read scope
 

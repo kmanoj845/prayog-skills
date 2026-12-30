@@ -95,6 +95,8 @@ def lint(path: Path) -> list[str]:
             covered.add(x)
         if not c.get("covers"):
             errs.append(f"bad-cover: {cid} covers nothing")
+        if pm.blank(c.get("fault")):  # a warning: cases written before the field stay valid
+            pm._WARNINGS.append(f"no-fault: {cid} names no fault its test must catch (`fault`)")
     declared = {n.get("id") for n in m.get("not_covered") or [] if isinstance(n, dict) and not pm.blank(n.get("why"))}
     errs += [f"uncovered: {i} has no case and no not_covered entry with why"
              for i in sorted((ats | tasks) - covered - declared, key=pm.id_key)]

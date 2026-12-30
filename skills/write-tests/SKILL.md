@@ -61,7 +61,10 @@ Follow these steps in order. They are not advice.
    the spec's terms — inputs, the action, the observable outcome, and the
    data. Cover the negative paths the spec names (`negative` cases).
    Never name a module, class, function or file of the work-manifest
-   (`internal-detail`).
+   (`internal-detail`). Each case also names the fault its test must catch
+   (`fault`), in the spec's terms: for example "nothing is sent", "two labels
+   are swapped", "the save fails". A test that would still pass with that fault
+   present proves nothing.
 4. **Coverage.** Every `ACT-nn` and every task is covered by a case, or
    listed in `not_covered` with why (`uncovered`).
 5. **Write** `docs/spec/{id}/test-cases.md` with its `## manifest`
@@ -100,7 +103,8 @@ manifest is one fenced `json` block:
   "cases": [
     {"id": "TCS-001", "covers": ["ACT-01", "TSK-W1-01"], "boundary": "CTR-01", "path": "happy",
      "given": "<state before, in the spec's terms>", "when": "<the action at the boundary>",
-     "then": "<what must be observed at the boundary>"}
+     "then": "<what must be observed at the boundary>",
+     "fault": "<the fault this case's test must catch>"}
   ],
   "not_covered": [{"id": "<AT or TASK id>", "why": "<why no case can prove it here>"}],
   "handoff": {"stage": "write-tests", "outcome": "pass"}
@@ -110,6 +114,7 @@ manifest is one fenced `json` block:
 | Key | Rule |
 |---|---|
 | `cases[]` | `boundary` is a contract in the spec's interfaces or a spec behaviour `BEH-nn` (`bad-boundary`); `path` is a contract `case_path` (`happy`, `negative`); `given`, `when`, `then` are non-empty; no work-manifest file path or module name appears in them (`internal-detail`); each case id appears in the `cases` section |
+| `cases[].fault` | the fault the case's test must catch; a case without one is warned (`no-fault`), not refused |
 | `covers` | spec `ACT-nn` and work-manifest task ids that exist (`bad-cover`) |
 | coverage | every `ACT-nn` and task covered or in `not_covered` with why (`uncovered`) |
 | `round` | the spec's `round`: revise the cases with the spec (`round-mismatch`) |

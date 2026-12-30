@@ -288,6 +288,7 @@ def consumer_fits(log: Path) -> dict[str, dict]:
         letter = pm.chosen_option(f.get("answer", ""))
         text = str((q.get("options") or {}).get(letter) or "").strip().lower()
         out[str(f["asked-to"]).split("/")[-1]] = {"id": q["id"], "answered": not pm.blank(f.get("answer")),
-                                                  "by": str(f.get("answered-by") or ""), "fits": text.startswith("fits")}
+                                                  "by": str(f.get("answered-by") or ""), "fits": text.startswith("fits"),
+                                                  "no_letter": not letter and not pm.blank(f.get("answer"))}
     return out
 

@@ -124,11 +124,15 @@ def task_spec(repo: Path, iid: str, task: str) -> dict | None:
     return next((t for t in work_tasks(repo, iid) if t.get("id") == task), None)
 
 
-def task_cases(repo: Path, iid: str, task: str) -> list[str]:
-    """The test cases (write-tests) that cover this task."""
+def _cases(repo: Path, iid: str, task: str) -> list[dict]:
     tc = repo / "docs" / "spec" / iid / "test-cases.md"
     m = pm.manifest(tc.read_text(encoding="utf-8"))[0] or {} if tc.is_file() else {}
-    return [c["id"] for c in m.get("cases") or [] if isinstance(c, dict) and task in (c.get("covers") or [])]
+    return [c for c in m.get("cases") or [] if isinstance(c, dict) and task in (c.get("covers") or [])]
+
+
+def task_cases(repo: Path, iid: str, task: str) -> list[str]:
+    """The test cases (write-tests) that cover this task."""
+    return [c["id"] for c in _cases(repo, iid, task)]
 
 
 def earlier_creates(repo: Path, iid: str, task: str) -> list[str]:
@@ -322,6 +326,12 @@ def lint(path: Path) -> list[str]:
             errs.append(f"unnamed-case-test: {tfile} does not name {case}; name the test with its case id")
         if tfile not in files and not tfile.startswith("../"):
             errs.append(f"unrecorded-file: {tfile} (the test for {case}) is not in files")
+
+    shown = {c.get("case") for c in m.get("cases") or [] if isinstance(c, dict) and not pm.blank(c.get("fault"))}
+    for c in _cases(repo, iid, task):   # a warning: records and cases written before the field stay valid
+        if not pm.blank(c.get("fault")) and c.get("id") not in shown:
+            pm._WARNINGS.append(f"no-fault-shown: {c.get('id')} names the fault {c['fault']!r} and the record does "
+                                f"not say the test was seen failing with it (cases[].fault)")
 
     commits = m.get("commits") if isinstance(m.get("commits"), list) else []
     read = {str(s.get("path")) for s in m.get("sources") or [] if isinstance(s, dict) and s.get("artifact") == "contract"

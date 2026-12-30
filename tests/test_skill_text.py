@@ -9,7 +9,51 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 
+def skill_text(name: str) -> str:
+    return " ".join((ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8").split())
+
+
 class TextTest(unittest.TestCase):
+    def test_a_judge_is_told_every_file_it_must_write(self) -> None:
+        """A judge told to write only its review could not satisfy the check, which wants the packet and, for an
+        accepted row, the callout in the signed paper."""
+        for skill in ("review-solution", "review-contract"):
+            text = skill_text(skill).split("## NON-NEGOTIABLE")[1]
+            self.assertIn("decision packet", text, skill)
+            self.assertIn("`callouts`", text, skill)
+        self.assertIn("`callouts`", skill_text("review-plan").split("## NON-NEGOTIABLE")[1])
+
+    def test_the_solution_judge_knows_a_repo_with_no_code_has_no_use_site(self) -> None:
+        self.assertIn("no product code", skill_text("review-solution"))
+
+    def test_the_forge_steps_fall_back_to_rest(self) -> None:
+        text = skill_text("forge/open-pr")
+        for said in ("`gh pr edit`", "requested_reviewers", "team_reviewers[]", "/labels"):
+            self.assertIn(said, text)
+        self.assertIn("Add a label to a pull request", skill_text("build-task"))
+        self.assertIn("/labels", (ROOT / "references" / "forge-reads.md").read_text(encoding="utf-8"))
+
+    def test_a_judge_brief_holds_no_user_name(self) -> None:
+        text = " ".join((ROOT / "references" / "judge-context.md").read_text(encoding="utf-8").split())
+        self.assertIn("written from `~`", text)
+
+    def test_a_task_is_one_behaviour(self) -> None:
+        said = skill_text("write-spec")
+        for s in ("one behaviour that a user or calling system can observe", "one repo", "one pull request",
+                  "Never a task on its own", "a single layer", "about 800 lines", "signed contract",
+                  "which of these justifies it", "never by layer"):
+            self.assertIn(s, said)
+        rows = " ".join((ROOT / "skills" / "review-spec" / "references" / "spec-checks.md")
+                        .read_text(encoding="utf-8").split())
+        for s in ("see or call when it merges", "joined to another task"):
+            self.assertIn(s, rows)
+
+    def test_a_test_is_shown_to_fail_for_its_fault(self) -> None:
+        self.assertIn("names the fault its test must catch", skill_text("write-tests"))
+        self.assertIn('"fault"', skill_text("write-tests"))
+        self.assertIn("put the case's fault in", skill_text("build-task"))
+        self.assertIn("`fault`", skill_text("review-change"))
+
     def test_the_spec_judge_writes_the_decision_packet(self) -> None:
         """references/decision-packet.md: each lane's judge writes its packet; the spec gate reads it."""
         import json

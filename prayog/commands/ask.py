@@ -196,6 +196,17 @@ def cell(text) -> str:
     return " ".join(str(text).split()).replace("|", "/")
 
 
+def letterless(q: dict) -> list[str]:
+    """An answer that is an option's text without its letter reads as the owner's own words: changed, or misfits."""
+    plain = lambda t: cell(t).strip(" .*`").lower()  # noqa: E731
+    said = plain(q.get("answer", ""))
+    for o in q.get("options") or []:
+        if said and said == plain(o.get("text", "")):
+            return [f"missing-letter: the answer repeats option {o['id']}'s text without its letter, so it would read "
+                    f"as the person's own words — write `answer: {o['id']} — {cell(o.get('text', ''))}`"]
+    return []
+
+
 HEAD = re.compile(r"^##\s+Q(\d+)\s+of\s+(\d+)\s+[—–-]\s+(.+?)(?:\s+\(targets:\s*([^)]*)\))?\s*$", re.M)
 # `## Q{id} — {title} · round {r}, {i} of {k} (targets: …)`
 ROUND_HEAD = re.compile(r"^##\s+Q(\d+)\s+[—–-]\s+(.+?)\s+·\s+round\s+(\d+),\s+(\d+)\s+of\s+(\d+)"
@@ -452,7 +463,7 @@ def main(argv: list[str]) -> int:
         kept = pm.question_blocks(resume.group(0))[0]["fields"]
         q.update({k: v for k, v in kept.items() if k not in KNOWN and k not in q and k not in BODY})
     if not errs:
-        errs = check(q, n, BODY + META)
+        errs = check(q, n, BODY + META) + letterless(q)
     if not errs:  # rounds never go down along the log; i of k counts within the round
         logged = pm.question_blocks(log.read_text(encoding="utf-8")) if log.is_file() else []
         if resume:

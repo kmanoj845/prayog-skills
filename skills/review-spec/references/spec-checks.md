@@ -15,7 +15,7 @@ it occurs), and a severity.
 | **S5 Cases assert behaviour** | Each test case, turned into a test, would fail if its behaviour were missing: its `then` is an observable outcome at the boundary; the negative paths the spec names have cases. |
 | **S6 Data** | Ownership, lifetime, migrations and retention match the PRD's data flows; nothing is kept longer or wider than the PRD allows. |
 | **S7 Waves are buildable** | Dependencies and order let each wave be built and proved on its own; proofs are runnable commands that exercise the wave's REQs. |
-| **S8 Tasks are self-contained** | A builder loading only a task's context can do it: sections and paths are sufficient beyond the files it touches. |
+| **S8 Tasks are the right size and self-contained** | A builder loading only a task's context can do it: sections and paths are sufficient beyond the files it touches. For each task ask: what can someone see or call when it merges; and could it be joined to another task without breaking `/write-spec` § Task size (one observable behaviour, one repo, one pull request; never setup, tests, documents, user-interface checks or a single layer on its own; each split justified and cut by behaviour). If it could be joined, that is a finding. A size `FAIL` is `critical`: after the spec gate the tasks cannot be re-cut without reopening the spec. |
 | **S9 Manifest honesty** | The spec prose, its manifest, the work-manifest and `test-cases.md` agree. |
 | **S10 Product boundary** | No decision changes what a user sees beyond the PRD; every product item is the PM's. |
 

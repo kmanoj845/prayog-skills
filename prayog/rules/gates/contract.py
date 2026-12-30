@@ -90,7 +90,8 @@ def gate(item: str, kind: str, repo: Path, gate: str, instance: dict | None = No
             if not f or not f["answered"] or f["by"] != "owner" or not f["fits"]:
                 why = ("has no fit question (kind contract-fit, asked-to: " + c + ")" if not f else
                        f"{f['id']} is not answered by its team in person" if not f["answered"] or f["by"] != "owner"
-                       else f"answered {f['id']}: misfits")
+                       else f"answered {f['id']} with no option letter — amend the answer to start with it"
+                       if f["no_letter"] else f"answered {f['id']}: misfits")
                 refuse.append(f"unsigned-consumer: {cid} v{v}: {c} {why} — the consumer team signs off that this "
                               f"version serves its real use")
     return refuse

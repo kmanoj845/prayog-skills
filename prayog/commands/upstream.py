@@ -90,8 +90,13 @@ def wrong_branch(step: str, iid: str, repo: Path, contract: str | None = None) -
     """A lane step runs on its lane's branch: anywhere else (the integration branch, a branch of its own making)
     is refused, naming the branch to switch to. [] for a step with no paper branch, or an item of no known kind."""
     kind, _ = pm.resolve_kind(repo, iid)
-    want = lane_branch(step, iid, kind, contract) if kind else None
     here = _git(repo, "branch", "--show-current")
+    want = lane_branch(step, iid, kind, contract) if kind else None
+    packets = pm.artifact_files("contract-decisions", iid, repo)
+    if kind and step == "resolve-decisions" and packets:  # a contract's packet is on that contract's branch
+        ids = [contract] if contract else [Path(p).name.removesuffix("-decisions.md") for p in packets]
+        branches = [lane_branch("write-contract", iid, kind, x) for x in ids]
+        want = here if here in branches else branches[-1]
     if not want or here == want:
         return []
     exists = bool(_git(repo, "rev-parse", "--verify", "-q", want))

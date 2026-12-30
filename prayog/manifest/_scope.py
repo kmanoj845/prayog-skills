@@ -29,6 +29,7 @@ def harness_problem(repo: Path) -> str:
     else why not. The harness is laid down by the setup and never edited in a programme repo: a
     defect in it is a blocker to fix through the setup or upstream, not to patch here."""
     import subprocess
+    repo = pm.live_repo(repo)   # --ref: the rules that run are the live checkout's, not the old commit's
     sub = repo / HARNESS
     if not (sub / ".git").exists():
         return ""

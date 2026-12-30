@@ -136,7 +136,9 @@ paths; the review is its first comment.
 
 ## NON-NEGOTIABLE
 
-1. Write only `docs/contracts/{id}/{contract}-review.md`.
+1. Write only `docs/contracts/{id}/{contract}-review.md`, and beside it what the check requires of the judge:
+   the decision packet (`docs/contracts/{id}/{contract}-decisions.md`, through `prayog ask`), the questions you
+   ask, and, for an accepted row, that row added to the signed paper's `callouts` (nothing else in that paper).
 2. Every consumer is checked against its real use.
 3. The outcome follows the table; never choose it.
 4. Fresh context only.
