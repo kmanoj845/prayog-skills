@@ -425,10 +425,13 @@ class Lane(LaneFixture):
         git(self.meta, "add", "-A")   # the PRD gate merged it on meta's integration branch
         git(self.meta, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "prd gate")
         self.assertNotIn("untraced-contract", self.codes(solution_lint.lint(self.sol())))
-        self.contracts[0]["id"] = "CTR-03"
+        self.contracts[0]["id"] = "CTR-02"
         self.write_solution()
         self.assertIn("untraced-contract", self.codes(solution_lint.lint(self.sol())))
-        self.contracts[0]["q"] = "Q1"  # raised to the PRD: the trace gap is on record
+        self.contracts[0]["q"] = "Q1"  # the next id, with the owner's answer behind it
+        log = self.design / "docs" / "solution" / f"{ID}-questions.md"
+        log.write_text(ROLLOUT + "\n## Q1 — t\n\n- question: add CTR-02?\n- kind: scope\n- answer: A\n"
+                                 "- answered-by: owner\n")
         self.write_solution()
         self.assertNotIn("untraced-contract", self.codes(solution_lint.lint(self.sol())))
 

@@ -37,7 +37,9 @@ Findings:
   unordered-repo      (candidate 1, the promoted solution) a repo in the impact is missing from the order; a
                       rival (candidate 2) may touch fewer repos than the map, which is the superset
   two-providers       one contract id appears twice (one provider per contract version)
-  untraced-contract   a contract id the signed PRD does not define, with no question to the PRD
+  untraced-contract   a contract id the signed PRD does not define that is not the next id after the PRD's, or
+                      has no owner-answered question naming it behind it (q: Q<n>; in the log, or confirmed in the
+                      decision packet). A candidate waiting on that question (needs-input) may name it unanswered
   unknown-api         a contract's api is not among its provider's providesApis in the catalog (a new interface: v1)
   stale-version       a contract's version is not the next after the latest version of its api another item holds
                       (the other solutions that still stand, and the contracts on the provider's integration branch)
@@ -154,6 +156,44 @@ def owner_asked(c: dict, kind: str, asked: dict[str, dict]) -> str | None:
     if pm.blank(f.get("answer")):
         return f"names {q}, which is not answered yet"
     return None
+
+
+def late_contract_problems(m: dict, prd_ctrs: set[str], asked: dict[str, dict], packet: Path,
+                           waiting: bool) -> list[str]:
+    """Contracts found after the PRD was signed (the PRD is not rewritten): each takes the next id after the PRD's,
+    and rests on a question naming it that its owner answered — in person in the log, or in the decision packet
+    confirming the answer given for them. `waiting`: a candidate whose outcome is needs-input."""
+    late = [c for c in m.get("contracts") or [] if isinstance(c, dict) and CTR.match(str(c.get("id")))
+            and c["id"] not in prd_ctrs]
+    num = lambda i: int(i.split("-")[1])  # noqa: E731
+    last = max((num(i) for i in prd_ctrs if CTR.match(i)), default=0)
+    nxt = set(range(last + 1, last + 1 + len({c["id"] for c in late})))
+    owners = {}
+    if packet.is_file():
+        for b in pm.question_blocks(packet.read_text(encoding="utf-8")):
+            f = b["fields"]
+            ref = str(f.get("from", "")).split()
+            if len(ref) == 2 and ref[0] == "solution-questions" and f.get("answered-by") == "owner" \
+                    and not pm.blank(f.get("answer")):
+                owners[ref[1]] = not pm.packet_changed(b)
+    errs = []
+    for c in late:
+        cid, q = c["id"], str(c.get("q") or "")
+        f = asked.get(q) or {}
+        named = re.search(rf"{cid}(?!\d)", " ".join(str(v) for v in f.values()))
+        if pm.blank(f.get("answer")):
+            answered = waiting and bool(f)
+        else:
+            answered = owners[q] if q in owners else f.get("answered-by") == "owner"
+        why = "is not the next contract id after the PRD's" if num(cid) not in nxt else \
+            "names no question in docs/solution/{id}-questions.md (q: Q<n>)" if not f else \
+            f"rests on {q}, which does not name {cid}" if not named else \
+            f"rests on {q}, which its owner has not answered" if not answered else ""
+        if why:
+            errs.append(f"untraced-contract: {cid} is not a contract the signed PRD defines and {why} — adopt the "
+                        f"PRD's CTR ids; a contract found after the PRD is signed takes the next id, with an "
+                        f"owner-answered question naming it behind it (q: Q<n>)")
+    return errs
 
 
 def shape_of(m: dict) -> tuple:
@@ -446,6 +486,10 @@ def lint(path: Path) -> list[str]:
     services = catalog_services(meta)
     qlog = home / "docs" / "solution" / f"{item}-questions.md"
     asked = {q["id"]: q["fields"] for q in pm.question_blocks(qlog.read_text(encoding="utf-8"))} if qlog.is_file() else {}
+    if prd_ctrs is not None:
+        waiting = cand is not None and (m.get("handoff") or {}).get("outcome") == "needs-input"
+        errs += late_contract_problems(m, prd_ctrs, asked, home / "docs" / "solution" / f"{item}-decisions.md",
+                                       waiting)
     for c in m.get("contracts") or []:
         if not isinstance(c, dict) or not CTR.match(str(c.get("id"))) or c.get("type") not in TYPES \
                 or not c.get("provider") or not isinstance(c.get("consumers"), list) \
@@ -455,9 +499,6 @@ def lint(path: Path) -> list[str]:
                         f"catalog providesApis name>, type: {'|'.join(TYPES)}, provider, consumers: [...], "
                         f"version: int, breaking: bool}}: {c}")
             continue
-        if prd_ctrs is not None and c["id"] not in prd_ctrs and not c.get("q"):
-            errs.append(f"untraced-contract: {c['id']} is not a contract the signed PRD defines — adopt the PRD's "
-                        f"CTR ids; a contract the PRD does not name is a question to the PRD (q: Q<n>)")
         if c["id"] in seen:
             errs.append(f"two-providers: {c['id']} is declared twice — one provider per contract version")
         seen.add(c["id"])
