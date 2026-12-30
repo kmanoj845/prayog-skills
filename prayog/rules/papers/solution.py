@@ -38,8 +38,8 @@ Findings:
                       rival (candidate 2) may touch fewer repos than the map, which is the superset
   two-providers       one contract id appears twice (one provider per contract version)
   untraced-contract   a contract id the signed PRD does not define that is not the next id after the PRD's, or
-                      has no owner-answered question naming it behind it (q: Q<n>; in the log, or confirmed in the
-                      decision packet). A candidate waiting on that question (needs-input) may name it unanswered
+                      has no question naming it behind it (q: Q<n>) whose owner chose the option that adds it (meta
+                      `adds:`; in the log, or in the decision packet, confirming or overriding). A candidate waiting on that question (needs-input) may name it unanswered
   unknown-api         a contract's api is not among its provider's providesApis in the catalog (a new interface: v1)
   stale-version       a contract's version is not the next after the latest version of its api another item holds
                       (the other solutions that still stand, and the contracts on the provider's integration branch)
@@ -158,11 +158,45 @@ def owner_asked(c: dict, kind: str, asked: dict[str, dict]) -> str | None:
     return None
 
 
+def adding_options(value) -> dict[str, set[str]]:
+    """A question's meta `adds: A=CTR-02 CTR-03, C=CTR-02`: the contract ids each option adds."""
+    return {m.group(1): set(re.findall(pm.id_fragment("CTR") + r"(?!\d)", m.group(2)))
+            for m in re.finditer(r"\b([A-E])\s*=((?:(?!\b[A-E]\s*=).)*)", str(value or ""))}
+
+
+def not_added(cid: str, q: str, block: dict, owners: dict[str, dict], waiting: bool) -> str:
+    """'' when the owner's answer to the log's question chose an option that adds contract `cid`; else why not.
+    The owner's answer is the latest one in the decision packet (`owners`), else the log's own when the owner gave
+    it. The option is the one marked `adds`, never read from an answer's wording."""
+    log, entry = block["fields"], owners.get(q)
+    given = entry or (block if log.get("answered-by") == "owner" and not pm.blank(log.get("answer")) else None)
+    if given is None:
+        return "" if waiting and pm.blank(log.get("answer")) else f"rests on {q}, which its owner has not answered"
+    f = given["fields"]
+    if not pm.blank(f.get("send-back")):
+        return f"rests on {q}, which its owner sent back"
+    letter = pm.chosen_option(f.get("answer"))
+    if not letter:
+        return f"rests on {q}, whose owner answered in their own words, not by choosing an option that adds it"
+    marked = f.get("adds")
+    if not marked:
+        if entry and entry["options"].get(letter) != block["options"].get(letter):
+            return (f"rests on {q}, whose owner chose option {letter} of the decision packet's entry, which is not "
+                    f"the question's option {letter} and has no `adds:` of its own")
+        marked = log.get("adds")
+    if not marked:
+        return f"rests on {q}, which marks no option as adding it (meta `adds: <option>={cid}`)"
+    if cid not in adding_options(marked).get(letter, set()):
+        return f"rests on {q}, whose owner chose option {letter}, which does not add it"
+    return ""
+
+
 def late_contract_problems(m: dict, prd_ctrs: set[str], asked: dict[str, dict], packet: Path,
                            waiting: bool) -> list[str]:
     """Contracts found after the PRD was signed (the PRD is not rewritten): each takes the next id after the PRD's,
-    and rests on a question naming it that its owner answered — in person in the log, or in the decision packet
-    confirming the answer given for them. `waiting`: a candidate whose outcome is needs-input."""
+    and rests on a question naming it whose owner chose to add it — in person in the log, or in the decision packet,
+    where the owner's answer confirms or overrides the one given for them. `asked`: the log's question blocks.
+    `waiting`: a candidate whose outcome is needs-input."""
     late = [c for c in m.get("contracts") or [] if isinstance(c, dict) and CTR.match(str(c.get("id")))
             and c["id"] not in prd_ctrs]
     num = lambda i: int(i.split("-")[1])  # noqa: E731
@@ -174,25 +208,21 @@ def late_contract_problems(m: dict, prd_ctrs: set[str], asked: dict[str, dict], 
             f = b["fields"]
             ref = str(f.get("from", "")).split()
             if len(ref) == 2 and ref[0] == "solution-questions" and f.get("answered-by") == "owner" \
-                    and not pm.blank(f.get("answer")):
-                owners[ref[1]] = not pm.packet_changed(b)
+                    and not (pm.blank(f.get("answer")) and pm.blank(f.get("send-back"))):
+                owners[ref[1]] = b
     errs = []
     for c in late:
         cid, q = c["id"], str(c.get("q") or "")
-        f = asked.get(q) or {}
-        named = re.search(rf"{cid}(?!\d)", " ".join(str(v) for v in f.values()))
-        if pm.blank(f.get("answer")):
-            answered = waiting and bool(f)
-        else:
-            answered = owners[q] if q in owners else f.get("answered-by") == "owner"
+        block = asked.get(q)
+        named = block and re.search(rf"{cid}(?!\d)", " ".join(str(v) for k, v in block["fields"].items() if k != "adds"))
         why = "is not the next contract id after the PRD's" if num(cid) not in nxt else \
-            "names no question in docs/solution/{id}-questions.md (q: Q<n>)" if not f else \
+            "names no question in docs/solution/{id}-questions.md (q: Q<n>)" if not block else \
             f"rests on {q}, which does not name {cid}" if not named else \
-            f"rests on {q}, which its owner has not answered" if not answered else ""
+            not_added(cid, q, block, owners, waiting)
         if why:
             errs.append(f"untraced-contract: {cid} is not a contract the signed PRD defines and {why} — adopt the "
-                        f"PRD's CTR ids; a contract found after the PRD is signed takes the next id, with an "
-                        f"owner-answered question naming it behind it (q: Q<n>)")
+                        f"PRD's CTR ids; a contract found after the PRD is signed takes the next id, with a question "
+                        f"naming it behind it (q: Q<n>) whose owner chose the option that adds it")
     return errs
 
 
@@ -485,10 +515,11 @@ def lint(path: Path) -> list[str]:
     seen: set[str] = set()
     services = catalog_services(meta)
     qlog = home / "docs" / "solution" / f"{item}-questions.md"
-    asked = {q["id"]: q["fields"] for q in pm.question_blocks(qlog.read_text(encoding="utf-8"))} if qlog.is_file() else {}
+    logged = {q["id"]: q for q in pm.question_blocks(qlog.read_text(encoding="utf-8"))} if qlog.is_file() else {}
+    asked = {i: q["fields"] for i, q in logged.items()}
     if prd_ctrs is not None:
         waiting = cand is not None and (m.get("handoff") or {}).get("outcome") == "needs-input"
-        errs += late_contract_problems(m, prd_ctrs, asked, home / "docs" / "solution" / f"{item}-decisions.md",
+        errs += late_contract_problems(m, prd_ctrs, logged, home / "docs" / "solution" / f"{item}-decisions.md",
                                        waiting)
     for c in m.get("contracts") or []:
         if not isinstance(c, dict) or not CTR.match(str(c.get("id"))) or c.get("type") not in TYPES \

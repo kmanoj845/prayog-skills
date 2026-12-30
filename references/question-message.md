@@ -301,6 +301,11 @@ that says it answers for the owner — a line `Answered by: acting` (an agent
 or a colleague standing in) or `Answered by: policy` — is recorded as that.
 Never record `owner` for an answer the reply says someone else gave.
 
+**A question that adds a contract** the signed PRD does not name says in its
+meta which option adds which id (`adds: A=CTR-02`, more as
+`A=CTR-02 CTR-03`): only the owner's choice of such an option adds it
+(`untraced-contract`); an answer in their own words adds nothing.
+
 **An answer the owner brings.** When the owner replies that the answer is an
 outside party's (legal, operations, a vendor, a council) and they will bring
 it, record their working answer with `answered-by: owner` and

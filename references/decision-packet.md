@@ -35,7 +35,8 @@ lane's (§ When the owner resolves).
    entry is refused (`owner-decisions-unpacked`).
 3. **Each entry** is the original question re-asked of the owner, recorded with
    `prayog ask record <the packet> --open`; its meta block adds `from:` (the
-   log and the question, `solution-questions Q3`), its question's `targets:`, and
+   log and the question, `solution-questions Q3`), its question's `targets:` (and `adds:`, where the question has it, with the
+   letters of the entry's own options), and
    `provisional:` (the answer
    given for the owner), `round:` the packet's cycle, and `kind:` the decision
    kind it settles. An `ask: always` kind holds the packet (`blocks: true`);

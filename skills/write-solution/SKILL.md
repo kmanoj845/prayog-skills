@@ -66,9 +66,11 @@ judgement of the promoted solution (§ Return).
    what the repos build. A contract the design needs that the PRD does not name
    (a shared type, a library change) is a question to the PRD's owner (kind
    `scope`) that names the id it would take: the next one after the PRD's last
-   CTR. Name it in the contract's `q`. The PRD is not rewritten; only the
-   owner's answer lets the design carry it (`untraced-contract`), and until
-   then the candidate is `needs-input`. Never any other id.
+   CTR. Name it in the contract's `q`, and mark in the question's meta which
+   option adds it (`adds: A=CTR-02`). The PRD is not rewritten; only an owner
+   who chose that option, not their own words, lets the design carry it
+   (`untraced-contract`), and until then the candidate is `needs-input`. Never
+   any other id.
 3. **Name the interface.** For each contract, the `api` it changes is the
    provider's `providesApis` name in the catalog (a new interface starts at
    version 1; `unknown-api`); consumers are the impacted repos that use it. The
@@ -207,7 +209,7 @@ Its branches are the contract's (`prayog check` prints them); the review is the 
 | Check (`prayog lint solution`, `prayog check`) | Refuses |
 |---|---|
 | sources | a missing PRD or impact map; a status git does not show; a non-signed source with no callout |
-| trace | a CTR the PRD does not define that is not the next id, or has no owner-answered question naming it (`untraced-contract`) |
+| trace | a CTR the PRD does not define that is not the next id, or has no question naming it whose owner chose the option that adds it (`untraced-contract`) |
 | contracts | a malformed envelope; no `api`; compatibility or rollout missing, or `breaking` disagreeing with compatibility |
 | interface | an `api` the catalog does not list for its provider (`unknown-api`); a version that is not the next after the latest (`stale-version`) |
 | owner decisions | a rollout, or a breaking change, without its owner's answered question (`unasked-owner-decision`) |

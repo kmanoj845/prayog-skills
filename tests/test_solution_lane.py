@@ -431,7 +431,7 @@ class Lane(LaneFixture):
         self.contracts[0]["q"] = "Q1"  # the next id, with the owner's answer behind it
         log = self.design / "docs" / "solution" / f"{ID}-questions.md"
         log.write_text(ROLLOUT + "\n## Q1 — t\n\n- question: add CTR-02?\n- kind: scope\n- answer: A\n"
-                                 "- answered-by: owner\n")
+                                 "- answered-by: owner\n- adds: A=CTR-02\n")
         self.write_solution()
         self.assertNotIn("untraced-contract", self.codes(solution_lint.lint(self.sol())))
 

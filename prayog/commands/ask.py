@@ -57,6 +57,8 @@ The meta block, after the body:
   closes: A=confirmed, B=refuted, C=accepted-risk
                               (an `assumption` question: what each option
                                closes the assumption as; written on each option)
+  adds: A=CTR-02              (a question whether the design adds a contract the
+                              PRD does not name: the ids each option adds)
   brought-by: <party>, by <when>   (the owner brings this answer from an outside
                                party: the answer is the working one until then,
                                and the question waits in the decision packet)
