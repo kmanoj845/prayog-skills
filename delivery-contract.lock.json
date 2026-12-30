@@ -1291,7 +1291,8 @@
         "failed": "stop"
       },
       "produces": [
-        "solution-decisions"
+        "solution-decisions",
+        "solution"
       ]
     },
     "resolve-spec": {
@@ -2868,7 +2869,8 @@
       "handoff_from": "solution-decisions",
       "validator": "papers.questions",
       "produces": [
-        "solution-decisions"
+        "solution-decisions",
+        "solution"
       ],
       "forge": {
         "commit_workspace": "required"

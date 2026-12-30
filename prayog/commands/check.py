@@ -252,9 +252,11 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
         pm._WARNINGS.append(f"on-integration: {path.relative_to(repo).as_posix()} is on the integration branch "
                             f"{integ}; walk papers live on the work branch {work} and reach {integ} through a gate — "
                             f"git switch -c {work} (or git switch {work}) before you commit")
-    if pm.uncommitted(path):  # a step is done when its papers are committed; the check passes, the walk waits
-        pm._WARNINGS.append(f"uncommitted: {path.relative_to(repo).as_posix()} has changes not committed — commit "
-                            f"the papers; until then the step is not done")
+    # a step is done when its papers are committed, every one it wrote; the check passes, the walk waits
+    here = [path.relative_to(repo).as_posix()] if pm.uncommitted(path) else []
+    for rel in dict.fromkeys([*here, *uncommitted_papers(node, iid, repo)]):
+        pm._WARNINGS.append(f"uncommitted: {rel} has changes not committed — commit the papers; until then the step "
+                            f"is not done")
     m = pm.manifest(path.read_text(encoding="utf-8"))[0] or {}
     outcome = (m.get("handoff") or {}).get("outcome")
     lines = mod.after_pass(path) if not errs and hasattr(mod, "after_pass") else []
@@ -292,15 +294,21 @@ def owner_unanswered(node: str, path: Path) -> list[str]:
             f"every entry has the owner's answer or a send-back"]
 
 
-def commit_first(node: str, iid: str, repo: Path) -> list[str]:
-    """`Commit first:` the step's papers git has not committed (its produces and handoff artifacts), or nothing."""
+def uncommitted_papers(node: str, iid: str, repo: Path) -> list[str]:
+    """The step's papers git has not committed (its produces and handoff artifacts)."""
     c = pm.contract()
     n = c["nodes"].get(node) or {}
     hf = n.get("handoff_from")
     arts = [a for a in dict.fromkeys([*(n.get("produces") or []), *(hf.values() if isinstance(hf, dict) else [hf])])
             if a in c["artifacts"]]
-    papers = [rel for a in arts for rel in pm.artifact_files(a, iid, repo) if pm.uncommitted(repo / rel)]
-    return [f"Commit first: {', '.join(dict.fromkeys(papers))} (/commit-workspace)"] if papers else []
+    return list(dict.fromkeys(rel for a in arts for rel in pm.artifact_files(a, iid, repo)
+                              if pm.uncommitted(repo / rel)))
+
+
+def commit_first(node: str, iid: str, repo: Path) -> list[str]:
+    """`Commit first:` the step's uncommitted papers, or nothing."""
+    papers = uncommitted_papers(node, iid, repo)
+    return [f"Commit first: {', '.join(papers)} (/commit-workspace)"] if papers else []
 
 
 def _passed_since(node: str, iid: str, repo: Path, at: dict | None) -> str | None:

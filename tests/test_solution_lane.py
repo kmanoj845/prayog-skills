@@ -302,6 +302,22 @@ class Lane(LaneFixture):
         self.sol().write_text(self.sol().read_text().replace('"spikes": []', '"spikes": [], "folded": ["Q1"]'))
         self.assertNotIn("owner-unfolded", self.codes(solution_lint.lint(self.sol())))
 
+    def test_the_resolve_step_names_every_paper_it_changed(self):
+        """/resolve-solution records the review in the promoted solution: its commit and warnings name both."""
+        from prayog.commands import check
+        d = self.design / "docs" / "solution"
+        (d / f"{ID}-decisions.md").write_text(PACKET.format(status="resolved", answer="A — the existing store"))
+        git(self.design, "add", "-A")
+        git(self.design, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "papers")
+        for paper in (self.sol(), d / f"{ID}-decisions.md"):
+            paper.write_text(paper.read_text() + "\n")
+        res = check.check("resolve-solution", ID, self.design)
+        warned = " ".join(w for w in res["warnings"] if w.startswith("uncommitted:"))
+        line = check.commit_first("resolve-solution", ID, self.design)[0]
+        for name in (f"docs/solution/{ID}.md", f"docs/solution/{ID}-decisions.md"):
+            self.assertIn(name, warned)
+            self.assertIn(name, line)
+
     def next_after_review(self) -> str:
         review = self.design / "docs" / "solution" / f"{ID}-review.md"
         return pm.ending(review, "review-solution", ID, stage="promoted")[0]

@@ -2157,7 +2157,7 @@ steps:
     dispatch: manual
     forge:
       commit_workspace: required
-    produces: [solution-decisions]   # the owner's answers and the review entries; the judge collects into it too
+    produces: [solution-decisions, solution]   # the owner's answers and the review entries (the judge collects into it too); the review record in the promoted solution
     outcomes:
       pass: review-solution
       failed: stop
