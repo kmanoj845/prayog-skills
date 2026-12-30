@@ -65,7 +65,8 @@ A decision packet (a gate's `packet` artifact, contract decision_packet) also:
                        above the first question, or a cycle with no entries
   packet-status-drift  the status line differs from what the cycle's entries say
   bad-packet-entry     an entry without `from` (`<artifact> Q<n>`, where it was answered)
-                       or `provisional` (the answer given for the owner)
+                       or `provisional` (the answer given for the owner). One exception: over the cap, the
+                       cycle's first entry, a scope-change with neither
   not-owner-answer     an entry answered or sent back by anyone but its owner
   batched-owner-decision
                        an owner decision (ask: always) that does not hold the packet

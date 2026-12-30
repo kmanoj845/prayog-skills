@@ -157,6 +157,39 @@ def owner_answers_owed(repo: Path, iid: str, lane: str, contract: str = "") -> l
     return out
 
 
+def _owner_choice(b: dict) -> bool:
+    """An entry the cap counts: a blocking owner decision, a brought fact aside."""
+    return str(b["fields"].get("blocks", "")).lower() == "true" and pm.blank(b["fields"].get("brought-by"))
+
+
+def opening_scope_entries(path: Path, blocks: list[dict], cycle: int) -> set[str]:
+    """The entries that need no `from` or `provisional`: a cycle's first one, when it is a scope-change with neither
+    and the cycle's other owner decisions are over the cap. In the current cycle the decisions answered for the owner
+    and not yet written count too (ask: always ones: the opening entry is recorded before them)."""
+    out, seen = set(), set()
+    slots = pm.path_slots(path)
+    gate = next((g for g, a in packet_artifacts().items() if a == pm.artifact_at(path)), None)
+    for b in blocks:
+        rnd = str(b["fields"].get("round", "")).strip()
+        if rnd in seen:
+            continue
+        seen.add(rnd)
+        f = b["fields"]
+        if f.get("kind") != "scope-change" or not pm.blank(f.get("from")) or not pm.blank(f.get("provisional")):
+            continue
+        n = sum(1 for x in blocks if x is not b and str(x["fields"].get("round", "")).strip() == rnd
+                and _owner_choice(x))
+        if rnd == str(cycle) and gate and slots.get("id"):
+            written = {x["fields"].get("from") for x in blocks}
+            n += sum(1 for a in owner_answers_owed(pm.docs_root(path), slots["id"], pm.contract()["gate_lanes"][gate],
+                                                   slots.get("contract") or "")
+                     if a["ref"] not in written and not a.get("waits")
+                     and (pm.decision_kind(a["kind"]) or {}).get("ask") == "always")
+        if n > pm.contract()["decision_packet"]["cap"]:
+            out.add(b["id"])
+    return out
+
+
 def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
     """The decision packet's own rules (decision_packet): its header, every entry the owner's, owner
     decisions never batched, roots first, the cap, and the send-back limit."""
@@ -179,10 +212,11 @@ def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
     facts = {a["ref"] for a in lane_answers(pm.docs_root(path), str(slots.get("id") or ""),
                                             str(pm.producer_lane(path) or ""), slots.get("contract") or "")
              if a["answered_by"] not in pm.answered_by()} if slots.get("id") else set()
+    opening = opening_scope_entries(path, blocks, cycle)
     for b in blocks:
         f, qid = b["fields"], b["id"]
         review = REVIEW_FROM.match(str(f.get("from", "")))   # the owner's review: asked, never answered for them
-        if not review and (not PACKET_REF.match(str(f.get("from", ""))) or pm.blank(f.get("provisional"))):
+        if not review and qid not in opening and (not PACKET_REF.match(str(f.get("from", ""))) or pm.blank(f.get("provisional"))):
             errs.append(f"bad-packet-entry: {qid} names `from` (the question it was answered in: `<artifact> Q<n>`) "
                         f"and `provisional` (the answer given for the owner)")
         if (not pm.blank(f.get("answer")) or not pm.blank(f.get("send-back"))) and f.get("answered-by") != "owner":
@@ -202,8 +236,7 @@ def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
                             f"the roots ({', '.join(dp['roots'])}) are decided first")
         elif seen_other is None:
             seen_other = b["id"]
-    owner_now = [b for b in cur if str(b["fields"].get("blocks", "")).lower() == "true"   # choices: a brought
-                 and pm.blank(b["fields"].get("brought-by"))]                              # fact is not one
+    owner_now = [b for b in cur if _owner_choice(b)]   # choices: a brought fact is not one
     if len(owner_now) > dp["cap"] and (not cur or cur[0]["fields"].get("kind") != "scope-change"):
         errs.append(f"packet-over-cap: {len(owner_now)} owner decisions in one packet (cap {dp['cap']}); the "
                     f"packet opens with a scope-change question recommending a smaller phase")

@@ -46,7 +46,11 @@ lane's (§ When the owner resolves).
    provisional answer rests on `none`, then `assumed`, then `observed`
    evidence). More owner choices (brought facts aside)
    than `decision_packet.cap` opens the packet with a `scope-change` question
-   that recommends a smaller phase (`packet-over-cap`).
+   that recommends a smaller phase (`packet-over-cap`). That one opening entry
+   was answered nowhere, so it carries no `from` or `provisional`; record it
+   first. It is accepted so only when the cycle's other owner decisions (those
+   already written, and the `ask: always` ones answered for the owner and not
+   yet written) are over the cap; every other rule holds for it.
 5. **The owner resolves it** (`prayog check <the resolve step> {id}` validates
    it, § When the owner resolves); `prayog ask` keeps its header (`status`,
    `cycle`, `checked-at`).
