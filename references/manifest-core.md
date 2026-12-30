@@ -43,8 +43,9 @@ question log, dropped at the prd gate). Anything else is `bad-forge`.
 
 A declared read outside the step's read scope is refused (`borrowed-answer`)
 only when it is another item's paper, another task's record, a review file (a
-review, a readiness report or an evaluation), a chat transcript or an agent's
-memory note, however the path is spelled. Any other read outside the scope is a
+review, a readiness report or an evaluation), a saved copy of an earlier run's
+output (under a `_compare/` folder), a chat transcript or an agent's memory
+note, however the path is spelled. Any other read outside the scope is a
 warning (`read-outside-scope`): the check passes and lists it, and the paper's
 reviewer answers it. Read only what the scope names all the same.
 

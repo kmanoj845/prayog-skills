@@ -154,9 +154,12 @@ def _private(flat: str) -> bool:
 
 def forbidden_read(read: str, own: str) -> bool:
     """Whether a read outside the scope is of a forbidden kind, however it is spelled: another item's papers,
-    another task's record, a review file, a chat transcript or an agent memory note."""
+    another task's record, a review file, a saved copy of an earlier run's output (`_compare/`), a chat
+    transcript or an agent memory note."""
     flat = _spelled(read)
     if _private(flat):
+        return True
+    if "_compare" in flat.casefold().split("/"):  # a saved copy of an earlier run's output
         return True
     arts = pm.contract()["artifacts"]
     own_cf, others, mine = own.casefold(), False, False

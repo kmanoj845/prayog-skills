@@ -37,6 +37,9 @@ FORBIDDEN = {
         f"docs/solution/{OWN}-review.md", f"docs/plan/{OWN}-review.md", f"docs/contracts/{OWN}/CTR-01-review.md",
         f"docs/spec/{OWN}/closeout/reviews/W1.md", f"docs/solution/{OWN}/evaluation.md",
     ],
+    "a saved copy of an earlier run's output": [
+        "_compare/runs/1.md", "../meta/_compare/runs/report.md", "tests/../_Compare/runs/1.md", "_compare",
+    ],
     "a chat transcript": [
         "~/.cursor/projects/x/agent-transcripts/a.jsonl", "~/.claude/projects/p/0f.jsonl",
         ".claude/projects/x.jsonl", "~/.claude/projects/p", "~/.claude/history.jsonl",
