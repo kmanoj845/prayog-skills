@@ -324,7 +324,8 @@ board:
       # a planned task a builder may claim shows `ready`: the item reached its
       # gate's upstream (pm.gate_upstream as the item runs it), its wave is
       # blocked by no open ticket (the plan's order, the contracts it needs),
-      # every task of the repo's earlier waves is done, and it has no assignee
+      # every task of the repo's earlier waves is done, so is every task it
+      # depends_on, and it has no assignee
       ready: { from: planned, to: ready, gate: task }
   states: [planned, ready, in-progress, blocked, done, stopped]
   closed: [done, stopped]
