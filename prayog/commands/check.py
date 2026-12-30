@@ -225,6 +225,8 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
         return res | empty | {"verdict": "FAIL", "findings": [_finding(
             f"missing-artifact: no {' / '.join(arts)} for {iid} in {repo.name}{hint}")]}
     errs = _lint(mod, path, gate) + _wrong_repo(path, repo)
+    if gate is None:  # a gate refuses an open packet through its own review checks
+        errs += owner_unanswered(node, path)
     for art, spec in c["artifacts"].items():  # what this step copies in (the intake): there, unchanged, the record's
         if spec.get("copied_by") == node:
             errs += pm.rule(f"papers.{art}").copy_problems(repo, iid)
@@ -272,6 +274,20 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
     return res | empty | {"verdict": "FAIL" if errs else "PASS", "findings": [_finding(e) for e in errs],
                           "outcome": outcome, "handoff": {"path": path.relative_to(repo).as_posix(), "artifact": art}
                           if art else None, "next": said, "forge_refs": fr}
+
+
+def owner_unanswered(node: str, path: Path) -> list[str]:
+    """The owner's step (its handoff is a gate's packet) is not done while an entry of the current cycle has
+    neither an answer nor a send-back."""
+    if pm.contract()["nodes"][node].get("handoff_from") not in pm.packet_artifacts().values():
+        return []
+    text = path.read_text(encoding="utf-8")
+    cur = pm.packet_current(pm.question_blocks(text), pm.packet_cycle(pm.packet_header(text)))
+    waiting = [b["id"] for b in cur if pm.blank(b["fields"].get("answer")) and pm.blank(b["fields"].get("send-back"))]
+    if not waiting:
+        return []
+    return [f"owner-unanswered: {', '.join(waiting)} in {path.name} still await the owner — {node} is done when "
+            f"every entry has the owner's answer or a send-back"]
 
 
 def commit_first(node: str, iid: str, repo: Path) -> list[str]:

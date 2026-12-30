@@ -60,6 +60,9 @@ lane's (§ When the owner resolves).
 
 ## When the owner resolves
 
+- The resolve step is not done, and its check fails (`owner-unanswered`), while
+  an entry of the current cycle has neither an answer nor a send-back.
+
 - **A lane whose gate reviews the promoted paper** (`gates.<gate>.review`: the
   PM lane's prd gate, the solution gate) resolves **after promote**, at the
   lane's resolve step (the step whose paper is the packet). The judge collects entries
