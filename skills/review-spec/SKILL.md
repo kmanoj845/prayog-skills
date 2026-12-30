@@ -71,7 +71,8 @@ Follow these steps in order. They are not advice.
 5. **Score S1–S10.** For each row: `PASS`, `FAIL` or `N/A`, a **verbatim
    quote** from a package file that the verdict rests on, and the severity.
    Check each claim against the code and the grounding, not against the
-   spec's own description of itself.
+   spec's own description of itself. **Undecided behaviour is `critical`, never `should-fix`.** A behaviour
+   the package leaves open fails the row it bears on ([references/spec-checks.md](references/spec-checks.md)).
 6. **Recommend** the action the rows derive (§ Next step), with numbered
    reasons, each citing its row. At `pass`, write the decision packet (§ Next step,
    Decision packet).

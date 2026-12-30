@@ -438,6 +438,14 @@ class TextTest(unittest.TestCase):
         self.assertEqual(prove_skills.outcome_table(judged), ["needs-input", "pass"])
 
 
+class UndecidedBehaviourTest(unittest.TestCase):
+    def test_the_spec_judge_scores_undecided_behaviour_critical(self):
+        """A spec that leaves what happens open cannot be built as signed: never a should-fix."""
+        for rel in ("skills/review-spec/SKILL.md", "skills/review-spec/references/spec-checks.md"):
+            text = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+            self.assertIn("**Undecided behaviour is `critical`, never `should-fix`.**", text, rel)
+
+
 if __name__ == "__main__":
     unittest.main()
 

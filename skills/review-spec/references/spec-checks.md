@@ -19,6 +19,11 @@ it occurs), and a severity.
 | **S9 Manifest honesty** | The spec prose, its manifest, the work-manifest and `test-cases.md` agree. |
 | **S10 Product boundary** | No decision changes what a user sees beyond the PRD; every product item is the PM's. |
 
+**Undecided behaviour is `critical`, never `should-fix`.** Where the package does not say what happens — an
+input, a state, an error or an order left open, "to be decided", two outcomes either of which would do, a case the
+spec names without its result — the row it bears on (`S1`, `S3`, `S5`, …) `FAIL`s as `critical`: the builder
+would decide it, and the gate's approver signs no open question.
+
 Build every finding from **this** package and quote it; this file names no
 example.
 
