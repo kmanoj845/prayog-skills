@@ -39,7 +39,6 @@ Refuses:
                                apart from it (fail closed)
   bad-level                    policy.json names a level the contract does not have
   stale-record                 the task record names a commit that is not on the pull request
-Warns (never refuses):
   stale-review                 the change review file (docs/spec/{id}/reviews/{task}.md) is for an older head, and
                                more than that file was pushed since (or the clone and the forge cannot say)
 Exit 0 on PASS, 1 on FAIL. Stdlib only.
@@ -206,7 +205,7 @@ def gate(item: str, kind: str, repo: Path, gate: str) -> list[str]:
     refuse += policy.labels(rules, pr_facts.from_view(facts), {"type": "task"})
     stale = stale_review(repo, facts, item, task)
     if stale:
-        pm._WARNINGS.append(stale)
+        refuse.append(stale)
 
     if record is not None:
         oids = [str(cm.get("oid", "")) for cm in facts.get("commits") or []]

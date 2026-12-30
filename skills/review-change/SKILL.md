@@ -145,7 +145,7 @@ review-change:
 `outcome: findings` when any finding is blocking, `pass` otherwise. A push
 after the review makes it stale: review the new head again. The one exception
 is the push that changes only the review file below. `prayog check task`
-warns of any other (`stale-review`).
+refuses any other (`stale-review`).
 
 **Keep the block in the repo too.** Write the same block as the manifest of
 `docs/spec/{id}/reviews/{task}.md` on the task branch (`## manifest`, one

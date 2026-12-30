@@ -427,7 +427,8 @@ class TaskGateTest(Base):
         facts["labels"] = []
         facts["labelEvents"].append({"event": "unlabeled", "label": "task/verified",
                                      "actor": "github-actions[bot]", "created_at": "2026-12-07T11:00:05Z"})
-        self.assertEqual(codes(self.gate(facts)), {"missing-label"})  # the prayog check removed it on the push
+        # the prayog check removed it on the push, and the change review is of the head before the push
+        self.assertEqual(codes(self.gate(facts)), {"missing-label", "stale-review"})
 
     def test_reverified_after_push_passes(self) -> None:
         facts = copy.deepcopy(HAPPY)
@@ -439,7 +440,7 @@ class TaskGateTest(Base):
                                  {"event": "labeled", "label": "task/verified", "actor": "qa-b",
                                   "created_at": "2026-12-07T11:30:00Z"}]
         facts["reviews"].append({"author": {"login": "rev-d"}, "state": "APPROVED", "commit": {"oid": "4" * 40}})
-        self.assertEqual(self.gate(facts), [])
+        self.assertEqual(codes(self.gate(facts)), {"stale-review"})  # the label holds; the change review does not
 
     def test_record_is_read_at_the_pr_head_not_the_checkout(self) -> None:
         """run from another task's checkout, task_gate reads the record at the PR's headRefOid."""
@@ -458,16 +459,16 @@ class TaskGateTest(Base):
         facts["reviews"] = [dict(r, commit={"oid": head}) for r in facts["reviews"]]
         found = self.gate(facts)
         self.assertNotIn("missing-task-record", codes(found), found)
-        self.assertEqual(found, [])
+        self.assertEqual(codes(found), {"stale-review"}, found)  # the fixture's review names another head
         # the head lacks the record: refused, naming the head, wherever it runs from
         run("switch", "-q", "initiative/INIT-SHOP-012-TSK-W1-01")
         facts["headRefOid"] = run("rev-parse", "initiative/INIT-SHOP-012-TSK-W1-02").stdout.strip()
         found = self.gate(facts)
         self.assertIn("missing-task-record", codes(found))
 
-    def test_a_review_of_an_older_head_is_reported(self) -> None:
+    def test_a_review_of_an_older_head_is_refused(self) -> None:
         """The review file names the head it reviewed; a later push makes it stale, unless all it adds is that
-        review file. A warning: the gate's refusals are unchanged."""
+        review file. A stale review refuses the gate."""
         run = lambda *a: subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
                                          "user.email=t@example.com", *a], capture_output=True, text=True, check=True)
         head = lambda: run("rev-parse", "HEAD").stdout.strip()
@@ -477,26 +478,30 @@ class TaskGateTest(Base):
         facts = copy.deepcopy(HAPPY)
         pushed = [dict(c, oid=o) for c, o in zip(facts["commits"] * 2, recorded)]
 
-        def warned() -> list[str]:
+        def refused() -> list[str]:
             facts["headRefOid"] = head()
             pushed.append(dict(pushed[0], oid=head()))
             facts["commits"] = pushed
             facts["reviews"] = [dict(r, commit={"oid": head()}) for r in facts["reviews"]]
-            task_lint.pm.warnings()
-            self.assertEqual(self.gate(facts), [])
-            return [w for w in task_lint.pm.warnings() if w.startswith("stale-review: ")]
+            found = self.gate(facts)
+            self.assertEqual([f for f in found if not f.startswith("stale-review: ")], [])
+            return found
 
         text = review.read_text(encoding="utf-8")
         review.unlink()
         run("init", "-q", "-b", "initiative/INIT-SHOP-012-TSK-W1-01")
         run("add", "."); run("commit", "-qm", "the task")
-        self.assertEqual(warned(), [])   # no review file: nothing to report
-        review.write_text(text.replace("3" * 40, head()), encoding="utf-8")
+        self.assertEqual(refused(), [])   # no review file: nothing to report
+        review.write_text(text.replace("2" * 40, head()), encoding="utf-8")
         run("add", "."); run("commit", "-qm", "the review")
-        self.assertEqual(warned(), [])   # only the review file was pushed after the reviewed head
+        self.assertEqual(refused(), [])   # only the review file was pushed after the reviewed head
         (self.repo / "later.py").write_text("x = 1\n", encoding="utf-8")
         run("add", "."); run("commit", "-qm", "new code")
-        self.assertEqual(len(warned()), 1)
+        self.assertEqual(len(refused()), 1)
+        # changing the review file again does not make the new code reviewed
+        review.write_text(review.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        run("add", "."); run("commit", "-qm", "the review file, touched")
+        self.assertEqual(len(refused()), 1)
 
     def test_author_who_verifies_is_refused(self) -> None:
         facts = copy.deepcopy(HAPPY)
