@@ -293,6 +293,19 @@ def option_closes(q: dict) -> dict[str, str]:
             if k.strip() and v.strip()}
 
 
+def taken_as(q: dict) -> str:
+    """The line that shows the person how their answer is read, '' while there is none."""
+    answer = cell(q.get("answer", ""))
+    if pm.blank(answer):
+        return ""
+    letter = pm.chosen_option(answer)
+    if not letter:
+        return "the answer is taken as your own words: it chooses no option"
+    text = next((cell(o.get("text", "")) for o in q.get("options") or [] if o.get("id") == letter), "")
+    return f"the answer is taken as option {letter}" + (f" ({text})" if text else "") + \
+        " — if that is not what you meant, say so and the question is amended"
+
+
 def persisted(q: dict, n: int) -> str:
     closes = option_closes(q)
     opts = pm.options_table([{"id": o["id"], "text": cell(o.get("text", "")), "pros": cell(o.get("pros", "")),
@@ -540,6 +553,8 @@ def main(argv: list[str]) -> int:
         return 1
     what = "amended" if amend else "answered open" if resume else "recorded open" if is_open else "recorded"
     print(("FAIL  " if lerrs else "PASS  ") + f"{what} Q{n} in {log}" + ("; the log still has findings:" if lerrs else ""))
+    if taken_as(q):
+        print(f"      {taken_as(q)}")
     for e in lerrs:
         print(f"      {e}")
     return 1 if lerrs else 0

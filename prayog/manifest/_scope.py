@@ -166,6 +166,13 @@ def _private(flat: str) -> bool:
     return False
 
 
+def _names_other(flat: str, own: str) -> bool:
+    """Whether a path writes another item's id anywhere."""
+    kinds = {f.split("-")[0] for f in pm.contract()["item_id"]["formats"].values() if not f.startswith("{")}
+    named = re.findall(rf"(?<![A-Za-z0-9])(?:{'|'.join(sorted(kinds))})-[A-Za-z0-9]+-\d+(?:-\d{{3}})?(?!\d)", flat)
+    return any(n.casefold() != own.casefold() for n in named)
+
+
 def forbidden_read(read: str, own: str) -> bool:
     """Whether a read outside the scope is of a forbidden kind, however it is spelled: another item's papers,
     another task's record, a review file, a saved copy of an earlier run's output (`_compare/`), a chat
@@ -175,6 +182,9 @@ def forbidden_read(read: str, own: str) -> bool:
         return True
     if "_compare" in flat.casefold().split("/"):  # a saved copy of an earlier run's output
         return True
+    if _in_dependencies(_from_root(flat)):  # its `docs` and `contracts` hold no item's paper
+        return _sweeps(read, own, None)
+    typed = bool(WILD.search(flat) or BRACKETS.search(flat)) and _typed(flat.rsplit("/", 1)[-1])
     arts = pm.contract()["artifacts"]
     own_cf, others, mine = own.casefold(), False, False
     for name, spec in arts.items():
@@ -184,7 +194,7 @@ def forbidden_read(read: str, own: str) -> bool:
         folder = tpl[:tpl.rindex("/")] if "{task}" in tpl or "reviews/" in tpl else ""
         for t, rx in ((tpl, _template_rx(tpl)), (folder, _template_rx(folder) if folder else "")):
             m = re.search("(?:^|/)" + rx + "(?=/|$)", flat, re.I) if t else None
-            if not m:
+            if not m or (typed and WILD.search(m.group(0))):
                 continue
             # every task record and review is out: the run's own one, where allowed, is in its scope
             if name == "task-record" or name.endswith("-review") or name in REVIEW_PAPERS:
@@ -200,9 +210,7 @@ def forbidden_read(read: str, own: str) -> bool:
     if "docs" in segs and (segs[-1] == "review.md" or segs[-1].endswith("-review.md") or "reviews" in segs):
         return True
     # a path that names another item, wherever it sits (a saved copy of its papers)
-    kinds = {f.split("-")[0] for f in pm.contract()["item_id"]["formats"].values() if not f.startswith("{")}
-    named = re.findall(rf"(?<![A-Za-z0-9])(?:{'|'.join(sorted(kinds))})-[A-Za-z0-9]+-\d+(?:-\d{{3}})?(?!\d)", flat)
-    if any(n.casefold() != own_cf for n in named):
+    if _names_other(flat, own):
         return True
     return _sweeps(read, own, None)
 
@@ -210,11 +218,44 @@ def forbidden_read(read: str, own: str) -> bool:
 # the trees that hold items' papers; paper files end in these
 PAPER_TREES = {"docs", "contracts"}
 PAPER_EXTS = {".md", ".yaml", ".yml"}
+# a glob of one of these may take in a transcript or a saved agent run, wherever it starts
+TRANSCRIPT_EXTS = {".jsonl", ".output"}
+# folders whose `docs` or `contracts` hold no paper: installed dependencies anywhere, build output inside a repo
+DEPENDENCIES = {"node_modules", "site-packages", ".venv", "venv", "__pycache__"}
+BUILD_OUTPUT = {"dist", "build", "out", "target", "coverage", ".next", ".nuxt", ".svelte-kit", ".turbo", ".gradle",
+                ".tox"}
 WILD = re.compile(r"[*?]")
 BRACKETS = re.compile(r"\[[^/]*\]|\{[^/]*(?:,|\.\.)[^/]*\}")   # wildcards, unless a file is named so
 URL = re.compile(r"(?!file:)[A-Za-z][A-Za-z0-9+.-]+://")
 FORGE = re.compile(r"[^/:$~]*(?:/[^/:]*)?:(.*)")                 # a forge's `owner/name:path`
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|([A-Z_][A-Z0-9_]*|\())")   # ${x}, $HOME, $(…); never a `$id` file name
+
+
+def _typed(name: str) -> bool:
+    """Whether a glob's last part names only file types no paper or transcript has (`*.py`, `*.{ts,tsx}`)."""
+    ext = os.path.splitext(name)[1]
+    alternatives = ext[2:-1].split(",") if re.fullmatch(r"\.\{[^{}]*,[^{}]*\}", ext) else [ext[1:]]
+    return all(re.fullmatch(r"[A-Za-z0-9_+-]+", x) and f".{x.casefold()}" not in PAPER_EXTS | TRANSCRIPT_EXTS
+               for x in alternatives)
+
+
+def _in_dependencies(segs: list[str]) -> bool:
+    """Whether a path goes into dependencies or build output before it reaches any paper tree. `segs` start at a
+    repo's root, or are those of a path outside it, where only the dependency folders' names count."""
+    outside = bool(segs) and segs[0] in ("", "~", "..")
+    names = DEPENDENCIES if outside else DEPENDENCIES | BUILD_OUTPUT
+    for seg in (x.casefold() for x in segs):
+        if seg in PAPER_TREES:
+            return False
+        if seg in names:
+            return True
+    return False
+
+
+def _from_root(flat: str) -> list[str]:
+    """The segments of a resolved path from its repo's root: a clone beside this one starts after its name."""
+    segs = flat.split("/")
+    return segs[2:] if segs[0] == ".." and len(segs) > 2 and segs[1] != ".." else segs
 
 
 def _could_hold(prefix: list[str], own: str) -> bool:
@@ -240,6 +281,8 @@ def _reaches(segs: list[str], own: str) -> bool:
     record, a review or another item's paper. In doubt, it does."""
     if not segs or segs == ["."]:
         return True
+    if _in_dependencies(segs):
+        return False
     wild = next((i for i, x in enumerate(segs) if WILD.search(x) or BRACKETS.search(x)), len(segs))
     if wild == 0:   # from the root: only a root file name of a kind no paper has
         ext = os.path.splitext(segs[0])[1].casefold()
@@ -312,7 +355,11 @@ def _sweeps(read: str, own: str, root: Path | None) -> bool:
     if outside:   # only a runtime's saved copies of command output may be swept out there
         segs = [x.casefold() for x in parts]
         return not ("tool-results" in segs and set(segs[:segs.index("tool-results")]) & RUNTIMES)
+    if wild and not raw.endswith("/") and _typed(parts[-1]) and not _names_other(flat, own):
+        return False
     if beside:
+        if _in_dependencies(_from_root(flat)):
+            return False
         if len(parts) < 3 or WILD.search(parts[1]):
             return True
         parts = parts[2:]
@@ -358,8 +405,29 @@ def _matcher(patterns: list[str], own: str, skill: str | None, repo_wide: bool, 
     return matches
 
 
+def _inside(read: str, root: Path | None) -> str:
+    """An absolute path into the reader's repo, or into a clone beside it, as the relative path it is, so both
+    spellings are judged alike. Anything else as it is."""
+    s = read.strip().removeprefix("file://")
+    if not root or not s.startswith(("/", "~")):
+        return read
+    parts = s.split("/")
+    first = next((i for i, x in enumerate(parts) if WILD.search(x)), len(parts))
+    if ".." in parts[first:]:
+        return read
+    top, full = str(root.resolve()), os.path.normpath(os.path.expanduser(s))
+    end = "/" if s.endswith("/") else ""
+    if full.startswith(f"{top}/"):
+        return full[len(f"{top}/"):] + end
+    beside = os.path.dirname(top).rstrip("/") + "/"
+    if full.startswith(beside) and full != top and (Path(beside) / full[len(beside):].split("/")[0] / ".git").exists():
+        return f"../{full[len(beside):]}{end}"
+    return read
+
+
 def _judge(r: str, matches, own: str, root: Path | None) -> str:
     """'' for a read in scope, 'forbidden' or 'outside'. A path is in scope only if it still is once resolved."""
+    r = _inside(r, root)
     plain = os.path.normpath(r) if r else r
     named = r in matches.named or plain in matches.named   # exactly a pattern the scope writes
     target = _link_target(root, plain) if root and r else None

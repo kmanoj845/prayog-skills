@@ -69,9 +69,12 @@ def packet_status(blocks: list[dict], cycle: int) -> str:
 
 def chosen_option(text: str) -> str:
     """The option letter an answer or a provisional answer chose ('' for the owner's own words): the letter alone,
-    or the letter and a separator the question format writes (`A — …`, `A. …`). Words that only start with a
-    letter ("A new one", "A, but …") choose nothing."""
-    m = re.match(r"\**([A-E])\**(?:$|\.\**(?=\s|$)|\s+—(?=\s|$))", str(text or "").strip())
+    or followed by what clearly names it (`A.`, `A:`, `A)`, `(A)`, `A - …`, `A — …`, `A (recommended)`, bold or not).
+    What comes after may be a condition; no program judges it, and `prayog ask` shows the letter it took.
+    Words that only start with a letter ("A new one", "A, but …") or name a range ("A - C") choose nothing."""
+    said = re.sub(r"^(\**)\(([A-E])\)(?=\**(?:\s|$))", r"\1\2.", str(text or "").strip())   # `(A) …`
+    m = re.match(r"\**([A-E])\**(?:$|[.:)]\**(?=\s|$)|\s*(?i:\(recommended\))"
+                 r"|(?:\s*[—–]|\s+-(?=\s))(?!\s*[B-E](?![\w-])))", said)
     return m.group(1) if m else ""
 
 

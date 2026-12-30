@@ -132,11 +132,18 @@ class LateContract(LaneFixture):
         self.assertFalse(self.refused("CTR-02", by="acting"))
 
     def test_words_that_only_start_with_a_letter_choose_nothing(self):
-        for answer in ("A new shared type is not wanted", "A, but not this contract", "A - C are all wrong, keep two", "A - add it", "A – add it",
-                       "A: no", "A shared type? No.", "A-team decides", "A/B both", "A? not sure", "A—B"):
+        for answer in ("A new shared type is not wanted", "A, but not this contract", "A - C are all wrong, keep two",
+                       "A, add it", "A shared type? No.", "A-team decides", "A -team", "A/B both", "A? not sure",
+                       "A—B", "A – B"):
             with self.subTest(answer=answer):
                 self.assertIn("own words", " ".join(self.findings("CTR-02", answer=answer)))
-        for answer in ("A", "A.", "**A**", "**A** — add it", "**A.** add it", "A. add it"):
+
+    def test_a_form_that_names_the_letter_chooses_it(self):
+        """What follows may be a condition; no program judges it: `prayog ask` shows the letter it took."""
+        for answer in ("A", "A.", "**A**", "**A** — add it", "**A.** add it", "A. add it", "A - add it",
+                       "A – add it", "A—add it", "A: add it", "A) add it", "A (recommended)", "A (Recommended) add it",
+                       "**A:** add it", "**A**: add it", "**A (recommended)**",
+                       "(A) Yes. add it", "**(A)**"):
             with self.subTest(answer=answer):
                 self.assertFalse(self.refused("CTR-02", answer=answer))
 

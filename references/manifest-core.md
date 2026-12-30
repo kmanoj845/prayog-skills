@@ -51,6 +51,14 @@ in memory, transcripts or plan notes, and one that reaches into or above
 `docs/` or `contracts/` where records, reviews or another item's papers can
 lie, this item's own included, or above or outside the repo (`$HOME`, `/home`,
 a temporary session folder), unless it is exactly a pattern the scope names.
+An absolute path into this repo or a clone beside it is judged as the relative
+one. A wildcard that names only file types no paper or transcript has
+(`**/*.py`, `*.{ts,tsx}`) takes in no paper, and a `docs/` or `contracts/`
+folder inside installed dependencies or build output (`node_modules`, `.venv`,
+`.next`, `dist` and the like) holds none. A sub-agent's transcript and a saved
+command output share a temporary `tasks/` folder, and a path does not say
+reliably which is which or whose session it is: every `tasks/*.output` there
+is refused.
 Any other read outside the scope (a saved copy of your own command
 output under `tool-results/`, a `CLAUDE.md`, one named file under `.claude/`
 such as another skill's `SKILL.md`) is a warning

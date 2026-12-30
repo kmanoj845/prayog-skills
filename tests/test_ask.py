@@ -47,6 +47,18 @@ def run(*args: str, text: str) -> subprocess.CompletedProcess:
 
 
 class AskTest(unittest.TestCase):
+    def test_record_shows_which_option_it_took(self) -> None:
+        for answer, said in (("A - but only for one app", "taken as option A"),
+                             ("**B:** later", "taken as option B"),
+                             ("A, but not yet", "taken as your own words"),
+                             ("A new app is better", "taken as your own words")):
+            with self.subTest(answer=answer), tempfile.TemporaryDirectory() as d:
+                log = Path(d) / "q" / "questions.md"
+                log.parent.mkdir()
+                log.write_text("---\nlane: pm\n---\n\n# Questions\n\n", encoding="utf-8")
+                r = run("record", str(log), text=BODY + META.format(answer=answer))
+                self.assertIn(said, r.stdout, r.stdout + r.stderr)
+
     def test_record_refuses_a_short_body(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "q" / "questions.md"

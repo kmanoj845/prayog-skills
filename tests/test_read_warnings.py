@@ -258,6 +258,115 @@ class ReachIntoPapers(unittest.TestCase):
                     self.assertEqual(self.refusals(r, False, at=paper), [])
                     self.assertEqual(len(pm.warnings()), 1)
 
+def absolute_repo(d: str) -> tuple[Path, Path]:
+    """A repo with a clone beside it, and the path of a paper in it."""
+    top = Path(d).resolve() / "work"
+    repo = top / "repo"
+    for p in (repo / ".git", repo / "src" / "app", repo / "tests", repo / "docs" / "prd" / OWN,
+              repo / "docs" / "spec" / OWN, top / "meta" / ".git", top / "meta" / "src"):
+        p.mkdir(parents=True)
+    return repo, repo / "docs" / "spec" / OWN / "spec.md"
+
+
+class AbsolutePathsInTheRepo(unittest.TestCase):
+    """An absolute path into the reader's own repo, or a clone beside it, is judged as the relative one."""
+
+    RELATIVE = [*NARROW_BUT_SAFE, "src/", "src/app", "tests", "src/app/main.py", "pyproject.toml",
+                "docs/spec", "docs", f"docs/spec/{OWN}", f"docs/spec/{OTHER}/spec.md", ".claude", "**", "*",
+                "docs/spec/*/spec.md", ".claude/skills/open-pr", "prayog-skills/skills/run-readiness/SKILL.md"]
+
+    def judged(self, read: str, at: Path, repo_wide: bool) -> tuple[int, int]:
+        pm.warnings()
+        errs = pm.read_scope([read], LANE, OWN, "run-readiness", at=at, repo_wide=repo_wide, siblings=repo_wide)
+        return len(errs), len(pm.warnings())
+
+    def test_the_same_verdict_as_the_relative_path(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo, paper = absolute_repo(d)
+            for r in self.RELATIVE:
+                full = os.path.normpath(f"{repo}/{r}") + ("/" if r.endswith("/") else "")
+                for repo_wide in (False, True):
+                    with self.subTest(read=r, repo_wide=repo_wide):
+                        self.assertEqual(self.judged(full, paper, repo_wide), self.judged(r, paper, repo_wide))
+
+    def test_a_source_folder_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo, paper = absolute_repo(d)
+            for r in (f"{repo}/src", f"{repo}/src/", f"{repo}/tests", f"file://{repo}/src",
+                      f"{repo.parent}/meta/src"):
+                with self.subTest(read=r):
+                    self.assertEqual(self.judged(r, paper, True), (0, 0))
+
+    def test_outside_and_above_stay_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo, paper = absolute_repo(d)
+            for r in (str(repo), str(repo.parent), f"{repo}/..", f"{repo}/src/../..", f"{repo}/src/*/../../docs",
+                      f"{repo.parent}/nowhere/src", "/srv/other/src"):
+                with self.subTest(read=r):
+                    self.assertEqual(self.judged(r, paper, True), (1, 0))
+
+
+# a glob whose file type no paper has
+TYPED_GLOBS = ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.{ts,tsx}", "**/*.test.ts", "**/package.json", "**/*.PY",
+               "*/*.go", "**/test_*.py", "docs/**/*.py", "docs/spec/**/*.py", "../meta/**/*.py"]
+UNTYPED_GLOBS = ["**/*", "**/*.md", "**/*.yaml", "**/*.yml", "**/*.MD", "**/*.{ts,md}", "**/*.py*", "**/*.?d",
+                 "**/*.m[d]", "**/*.*", "**/tasks", "**/reviews", "**/*.py/", "**/*.jsonl", "**/*.output",
+                 "../../**/*.py", "~/**/*.py", "/srv/**/*.py", ".claude/**/*.py",
+                 f"docs/spec/{OTHER}/*.py", "**/*.{md}", "**/{a,b}"]
+
+
+class GlobsOfAFileTypeNoPaperHas(unittest.TestCase):
+    def test_they_cannot_take_in_a_paper(self) -> None:
+        for r in TYPED_GLOBS:
+            with self.subTest(read=r):
+                pm.warnings()
+                self.assertEqual(pm.read_scope([r], LANE, OWN, "run-readiness", repo_wide=True, siblings=True), [])
+                self.assertEqual(pm.warnings(), [])
+                errs, warns = judged(r)
+                self.assertEqual((errs, len(warns)), ([], 1))
+
+    def test_the_others_stay_refused(self) -> None:
+        for r in UNTYPED_GLOBS:
+            for repo_wide in (False, True):
+                with self.subTest(read=r, repo_wide=repo_wide):
+                    pm.warnings()
+                    errs = pm.read_scope([r], LANE, OWN, "run-readiness", repo_wide=repo_wide, siblings=repo_wide)
+                    self.assertEqual(len(errs), 1, pm.warnings())
+        self.assertEqual(len(judged("_compare/**/*.py")[0]), 1)
+
+
+# `docs` and `contracts` folders of dependencies and build output are not paper trees
+NOT_PAPER_TREES = [
+    "node_modules/next/dist/docs", "node_modules/next/dist/docs/**", "node_modules/a/docs/*.md",
+    "node_modules/a/contracts/*", "web/node_modules/a/docs", ".next/server/docs", ".venv/lib/x/docs",
+    "venv/lib/python3.12/site-packages/x/docs/**", "dist/docs/**", "build/docs", "target/docs",
+    "../fx-web/node_modules/a/docs/*", "**/node_modules/a/docs/*.md", "node_modules/a/docs/reviews/a.md",
+    f"node_modules/a/docs/spec/{OTHER}/spec.md",
+]
+
+
+class DependenciesAndBuildOutput(unittest.TestCase):
+    def test_their_docs_folders_are_not_paper_trees(self) -> None:
+        for r in NOT_PAPER_TREES:
+            with self.subTest(read=r):
+                pm.warnings()
+                self.assertEqual(pm.read_scope([r], LANE, OWN, "run-readiness", repo_wide=True, siblings=True), [])
+                self.assertEqual(judged(r)[0], [])
+
+    def test_the_real_trees_and_stores_stay_refused(self) -> None:
+        for r in ("node_modules/../docs", f"node_modules/../docs/spec/{OTHER}/spec.md",
+                  f"docs/dist/../spec/{OTHER}/spec.md", f"vendor/meta/docs/spec/{OWN}", "{node_modules,docs}/**",
+                  "node_modules/.claude/projects/p/a.jsonl",
+                  f"../build/docs/spec/{OTHER}/spec.md", "../node_modules/docs"):
+            for repo_wide in (False, True):
+                with self.subTest(read=r, repo_wide=repo_wide):
+                    pm.warnings()
+                    errs = pm.read_scope([r], LANE, OWN, "run-readiness", repo_wide=repo_wide, siblings=repo_wide)
+                    self.assertEqual(len(errs), 1, pm.warnings())
+        for r in ("node_modules/a/memory/MEMORY.md", "build/_compare/a.md"):
+            with self.subTest(read=r):
+                self.assertEqual(len(judged(r)[0]), 1)
+
 
 class FoldersAndAgentStores(unittest.TestCase):
     def refusals(self, read: str, repo_wide: bool, at: Path | None = None) -> list[str]:

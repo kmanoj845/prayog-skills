@@ -29,7 +29,9 @@ only decisions, and facts you cannot check from here, go to a person.
    lint, read or write (`tool-in-question-turn`). Models put the body into
    the command instead of the chat when a tool call comes first.
 4. **End the turn.**
-5. **On each answer:** recap it in one sentence; where the skill keeps a
+5. **On each answer:** recap it in one sentence (with a questions log, also say
+   which option `prayog ask record` took it as, from the line it prints, so the
+   person can correct it); where the skill keeps a
    questions log, pipe the question's body with a meta block (the answer and
    the fields) to `prayog ask record LOG` (`prayog-skills/references/next-step.md`
    § Scripts) — it
@@ -305,8 +307,12 @@ Never record `owner` for an answer the reply says someone else gave.
 meta which option adds which id (`adds: A=CTR-02`, more as
 `A=CTR-02 CTR-03`): only the owner's choice of such an option adds it
 (`untraced-contract`); an answer in their own words adds nothing. `adds:` holds
-that form and nothing else. An answer chooses an option only as the letter alone
-or `A — …` / `A. …`; anything else is read as the person's own words.
+that form and nothing else. An answer chooses an option as the letter alone or
+followed by what names it (`A. …`, `A: …`, `A) …`, `(A) …`, `A - …`, `A — …`,
+`A (recommended)`, bold or not). Anything else (`A, …`, "A new one") is read as
+the person's own words. No program judges what follows the letter: a condition
+or a refusal there is not seen, so `prayog ask` prints which option it took
+(§ Asking 5).
 
 **An answer the owner brings.** When the owner replies that the answer is an
 outside party's (legal, operations, a vendor, a council) and they will bring
