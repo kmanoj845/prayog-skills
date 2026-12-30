@@ -244,8 +244,10 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
                                 f"its stamp does not name them — add `contributors: [{who}]` (they never sign it)")
     integ = pm.integration_name(repo)
     kind_ = kind_ or kind or ""
-    if kind_ and integ and _branch(repo) == integ and art_name and \
-            (pm.contract()["artifacts"].get(art_name) or {}).get("lifecycle") == "walk-time":
+    # handoff_from by outcome (write-prd, write-solution) names several artifacts: the paper is the one at its path
+    paper = pm.artifact_at(path) if isinstance(art_name, dict) else art_name
+    if kind_ and integ and _branch(repo) == integ and paper and \
+            (pm.contract()["artifacts"].get(paper) or {}).get("lifecycle") == "walk-time":
         work = str(pm.contract()["branches"]["work"]).format(kind=kind_, id=iid)
         pm._WARNINGS.append(f"on-integration: {path.relative_to(repo).as_posix()} is on the integration branch "
                             f"{integ}; walk papers live on the work branch {work} and reach {integ} through a gate — "

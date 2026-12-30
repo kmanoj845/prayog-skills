@@ -211,6 +211,17 @@ class LaneFixture(unittest.TestCase):
 
 class Lane(LaneFixture):
 
+    def test_check_solution_on_the_integration_branch_does_not_crash(self):
+        """After the merge the design repo sits on develop; write-solution hands off one of two artifacts, by
+        outcome, and the on-integration warning reads the one its paper is."""
+        from prayog.commands import check
+        git(self.design, "add", "-A")
+        git(self.design, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the solution lane")
+        pm.warnings()
+        check.check_step("write-solution", ID, self.design, kind="initiative")
+        self.assertIn("on-integration: docs/solution/", " ".join(pm.warnings()))
+        self.assertIn(check.check_gate("solution", ID, self.design, "initiative", [])["verdict"], ("PASS", "FAIL"))
+
     def test_the_solution_gate_run_on_the_meta_repo_is_the_wrong_repo(self):
         """The design papers belong to the solution-design repo: the solution gate run against the meta repo is
         refused as the wrong repo; in the design repo it is not."""
