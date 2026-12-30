@@ -108,12 +108,18 @@ papers happens on the branch before you run this skill.
    must keep containing the tip of `feature/{id}` (`gates.integrate.contains`).
    **Every other pull request** (PRD, spec, solution, contract, plan, ux): its
    branches are the contract's, never typed in a manifest — `prayog check <step>`
-   prints them (`Forge: <head> → <base>`; `forge_refs` in `--json`).
+   of the step whose paper carries the baton (`handoff.stage`; for the plan
+   pull request, `check review-plan`) prints them (`Forge: <head> → <base>`;
+   `forge_refs` in `--json`); the gate's check prints none.
 3. On the pre-drop commit: `prayog check <gate> {id} --json` (NON-NEGOTIABLE
    4, 5 and 7).
 4. Commit the drop (NON-NEGOTIABLE 6) and push.
 5. Create or update the **ready PR**: the title, the description
    (NON-NEGOTIABLE 12, then 7), the decider team as reviewer (NON-NEGOTIABLE 8).
+   When the baton names `handoff.forge.comment-from`, post that file as the
+   pull request's first comment (`gh pr comment <n> --body-file <path>`, an
+   example) before the drop can remove it from the head; on an update, post it
+   again when it changed.
 6. Report the PR URL in the result table
    ([references/output-template.md](references/output-template.md)) —
    `artifact.path` is `null` (this skill has no workspace artifact); do not

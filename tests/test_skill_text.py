@@ -10,6 +10,13 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_open_pr_says_which_check_prints_the_branches_and_posts_the_comment(self) -> None:
+        text = " ".join((ROOT / "skills" / "forge" / "open-pr" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertIn("the step whose paper carries the baton", text)
+        self.assertIn("the gate's check prints none", text)
+        self.assertIn("`handoff.forge.comment-from`", text)
+        self.assertIn("first comment", text)
+
     def test_a_resolve_step_writes_the_review_record_before_recording_the_last_answer(self) -> None:
         for skill in ("resolve-decisions", "resolve-solution", "resolve-spec"):
             text = " ".join((ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").split())
