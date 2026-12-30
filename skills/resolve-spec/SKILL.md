@@ -27,6 +27,10 @@ the owner, in the shape and order `prayog-skills/references/decision-packet.md` 
 
 - **Every open entry of the packet** is answered or overridden.
 - **The review** of the spec (§ Review the spec): what the sweep finds open, one entry each.
+- **An ADR the owner settled is marked accepted.** When the owner's recorded answer confirms what an
+  `adr-required` decision's ADR says, set that ADR's `status: accepted`
+  (`prayog-skills/skills/write-spec/references/adr.md` § Rules 1); the spec gate refuses it otherwise
+  (`adr-not-accepted`). Another choice is not yours to write: the spec's author rewrites the ADR before the gate.
 - **Each close lands in the register** (`assumptions` of `docs/spec/{id}/manifest.yaml`): `confirmed` /
   `refuted` with who checked it and the source, or `overridden` by its owner — the closes
   `prayog-skills/references/assumptions.md` defines. A code fact the plan settles is handed to `plan`, the
@@ -91,7 +95,7 @@ Follow these steps in order. They are not advice.
    `bad-review-entry`, `review-unrecorded`, `not-owner-answer`, `packet-status-drift`), then
    `python3 prayog-skills/bin/prayog check spec {id}` for what the gate still refuses
    (`assumption-open-at-gate`, `open-spike`, `unanswered-question`, `review-unresolved`). Commit the packet,
-   the logs, the work-manifest and the spec.
+   the logs, the work-manifest, the spec and the ADR files you marked.
 
 ## End of run
 
@@ -125,6 +129,6 @@ answers carry `answered-by: owner`. For reference:
 2. One entry per turn, the full body every time. An `ask: always` entry is answered on its own; only defaults
    are accepted together.
 3. Write the packet and the logs through `prayog ask`. In the spec, the review record (manifest `review`) is
-   the one field written; in the work-manifest, only the register's closes.
+   the one field written; in the work-manifest, only the register's closes; in an ADR, only its `status`.
 4. Nothing open crosses the gate: every entry is closed, or a code fact is handed to `plan` with who checks it
    and `if_false` (`prayog-skills/references/assumptions.md`).

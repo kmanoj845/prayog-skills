@@ -10,6 +10,16 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_the_spec_resolve_step_marks_the_adrs_the_owner_settled(self) -> None:
+        """The spec gate refuses an adr-required decision whose ADR is not accepted."""
+        import json
+        lock = json.loads((ROOT / "delivery-contract.lock.json").read_text(encoding="utf-8"))
+        for art in ("spec-decisions", "spec", "work-manifest", "spec-questions", "adr"):
+            self.assertIn(art, lock["nodes"]["resolve-spec"]["produces"])
+        text = " ".join((ROOT / "skills" / "resolve-spec" / "SKILL.md").read_text(encoding="utf-8").split())
+        for said in ("set that ADR's `status: accepted`", "`adr-not-accepted`", "the ADR files"):
+            self.assertIn(said, text)
+
     def test_open_pr_says_which_check_prints_the_branches_and_posts_the_comment(self) -> None:
         text = " ".join((ROOT / "skills" / "forge" / "open-pr" / "SKILL.md").read_text(encoding="utf-8").split())
         self.assertIn("the step whose paper carries the baton", text)

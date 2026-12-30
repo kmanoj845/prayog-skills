@@ -1302,7 +1302,11 @@
         "failed": "stop"
       },
       "produces": [
-        "spec-decisions"
+        "spec-decisions",
+        "spec",
+        "work-manifest",
+        "spec-questions",
+        "adr"
       ]
     },
     "review-change": {
@@ -2361,7 +2365,11 @@
       "handoff_from": "spec-decisions",
       "validator": "papers.questions",
       "produces": [
-        "spec-decisions"
+        "spec-decisions",
+        "spec",
+        "work-manifest",
+        "spec-questions",
+        "adr"
       ],
       "forge": {
         "commit_workspace": "required"

@@ -1856,7 +1856,7 @@ steps:
     dispatch: manual
     forge:
       commit_workspace: required
-    produces: [spec-decisions]   # the owner's answers and the review entries
+    produces: [spec-decisions, spec, work-manifest, spec-questions, adr]   # the owner's answers and the review entries, and where each answer lands
     outcomes:
       pass: spec-pr-action
       failed: stop
