@@ -71,7 +71,13 @@ an empty review is confirmed in one line, never skipped. Its job: nothing open r
    the entry open and the gate waits.
 4. **Record each answer.** A close goes into the work-manifest's register with its `status_note` (who closed
    it, and how); an answered question of a lane log is answered in place (`prayog ask record <the log>`).
-5. **Record the review in the spec** (manifest `review`): `{cycle, status: resolved, entries: [{q, from,
+5. **A comment that asks for a change is an entry, never only a comment.** When the owner says something in the
+   review that would change the spec, the work-manifest, a test case or an ADR, record it as its own review entry
+   (`from: review change-request <C1, C2, …>`, kind the spec lane's that fits, `spec-assumption` when none does),
+   with the change as option A and its edit, and ask it. The spec's author applies it and lists its id in the
+   spec's manifest `folded`; until then the spec gate refuses (`comment-unfolded`). `comments` holds only what
+   changes nothing. No script reads free text: a change left only in `comments` holds nothing.
+6. **Record the review in the spec** (manifest `review`): `{cycle, status: resolved, entries: [{q, from,
    answer}], comments}`. It outlives the packet the gate drops.
    Write it before you record the last review answer: from that answer on, `prayog ask record`
    reports `review-unrecorded` while the paper does not hold the review.

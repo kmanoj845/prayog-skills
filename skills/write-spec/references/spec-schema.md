@@ -46,6 +46,7 @@ from **this** PRD, this grounding and this repo.
 | Key | Rule |
 |---|---|
 | `round` | 1 on the first draft; bumped by each revision after review findings (`references/escalation.md`) |
+| `folded` | (optional) the ids of the owner's change requests applied: each review entry `from: review change-request <ref>` (`comment-unfolded`) |
 | `grounding` | the grounding report: verdict `in`, outcome `pass` (`ungrounded-solution`) |
 | `behaviour[]`, `acceptance[]` | ids defined in their sections; every in-scope REQ has at least one of each (`untraced-req`); `proof` names how each is shown to hold |
 | `interfaces[]` | one per grounding contract with role `provider` or `consumer` (`missing-interface`) |

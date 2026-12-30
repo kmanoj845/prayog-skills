@@ -130,7 +130,10 @@ Follow these steps in order. They are not advice.
    the ADR files and, for a kind that carries one, the migration plan
    ([references/spec-schema.md](references/spec-schema.md)). Publish your best-effort `estimate` (this repo's work, in `manifest.yaml`) as `prayog-skills/references/manifest-core.md` § Shared fields defines it; leave it out when you cannot size it.
    `round` is 1 on the first draft; revising after `/review-spec` findings
-   bumps it (`prayog-skills/references/escalation.md`).
+   bumps it (`prayog-skills/references/escalation.md`). When the spec's `review` holds an entry
+   `from: review change-request <ref>` (a change the owner asked for), apply it, keep the `review` record and add
+   its question id to the manifest's `folded` list (`"folded": ["Q9"]`); the spec gate refuses until then
+   (`comment-unfolded`).
 12. **Validate.** Run `python3 prayog-skills/bin/prayog check write-spec {id}` (it checks every ADR too)
    and fix every finding. Then stop and end the run (§ End of run).
 

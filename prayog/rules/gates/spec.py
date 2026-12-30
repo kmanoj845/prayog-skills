@@ -22,6 +22,9 @@ Refuses:
                                          or an owner decision answered for the owner has no owner's answer in it
   review-unresolved                      the owner has not reviewed the spec (gates.spec.review: its manifest
                                          review), or a gap the sweep finds now is not in it
+  comment-unfolded                       an owner's review comment that asks for a change (a review entry `from:
+                                         review change-request <ref>`, in the packet or the spec's review record)
+                                         is not in the spec's `folded` list
   missing-artifact                       spec, work-manifest, test cases or review is missing
   ungrounded-solution                    no snapshot of the signed solution, or no signed solution on the
                                          solution-design repo's integration branch to check it against: every
@@ -71,7 +74,29 @@ def gate(item: str, kind: str, repo: Path, gate: str) -> list[str]:
     for log in pm.gate_question_logs("spec", item):
         refuse += pm.open_blocking(repo / log, repo) + pm.unanswered(repo / log, repo)
     refuse += pm.owner_unresolved(item, repo, gate) + pm.review_unresolved(spec, item, gate)
+    refuse += [f"comment-unfolded: {q} is a change the owner asked for in the review and the spec has not folded it "
+               f"— /write-spec {item} applies it and lists {q} in the spec's manifest `folded`"
+               for q in change_requests_open(spec)]
     return refuse + nothing_open("spec", item, repo, [repo])
+
+
+CHANGE_REQUEST = "review change-request "
+
+
+def change_requests_open(spec: Path) -> list[str]:
+    """The review entries asking for a change that the spec's author has not listed in `folded`: from the spec's
+    review record (it outlives the packet) and from the packet while it is there."""
+    if not spec.is_file():
+        return []
+    m = pm.manifest(spec.read_text(encoding="utf-8"))[0] or {}
+    rv = m.get("review") if isinstance(m.get("review"), dict) else {}
+    asked = {str(x.get("q")) for x in rv.get("entries") or []
+             if isinstance(x, dict) and str(x.get("from", "")).startswith(CHANGE_REQUEST)}
+    packet = spec.parent / "decisions.md"
+    if packet.is_file():
+        asked |= {b["id"] for b in pm.question_blocks(packet.read_text(encoding="utf-8"))
+                  if str(b["fields"].get("from", "")).startswith(CHANGE_REQUEST)}
+    return sorted(asked - {str(q) for q in m.get("folded") or []}, key=pm.id_key)
 
 
 def grounded(repo: Path, item: str) -> list[str]:
