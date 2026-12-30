@@ -1016,7 +1016,7 @@ def answered_closes(blocks: list[dict], packet: list[dict]) -> dict[str, tuple[s
     targets (item-closes for several), an owner's packet answer to it replaces the provisional one, and a later
     answer to the same assumption (a reopen) replaces an earlier one."""
     owner = {str(b["fields"].get("from") or "").split()[-1]: b for b in packet
-             if b["fields"].get("answered-by") == "owner" and not pm.blank(b["fields"].get("answer"))
+             if pm.owner_said(b["fields"].get("answered-by"), b["fields"].get("kind")) and not pm.blank(b["fields"].get("answer"))
              and str(b["fields"].get("from") or "").startswith("question-log ")}
     out: dict[str, tuple[str, str]] = {}
     for q in blocks:

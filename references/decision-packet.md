@@ -97,3 +97,10 @@ it decides, then add the packet's id to the manifest's `folded` list
 (`"folded": ["Q2"]`). Fold only what the owner changed; a confirmed answer needs
 nothing. The PM lane's author records the fold as a decision instead
 (`source_stage: owner`, `q` the packet's id), at its fold of the promoted PRD.
+
+## Delegated answers
+
+The owner may delegate answering to the product manager agent, run fresh and never as the author of the paper it
+answers on. Its answer is recorded `answered-by: delegate`, never `owner`, and counts as the owner's. **Money and
+deployment stay with the owner:** a `budget` or `rollout` question, and any other that would spend money or deploy,
+is left open for the owner. The gate's report lists every delegated answer.

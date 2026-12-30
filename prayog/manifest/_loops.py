@@ -86,7 +86,7 @@ def escalation_problems(fields: dict, qid: str, *, capped_loop: str | None = Non
                         f"lane — write kind: {want}")
         dk = dk if dk.get("escalation") else pm.decision_kind(str(want)) or {}
     answer, by = str(fields.get("answer") or "").strip(), str(fields.get("answered-by") or "").strip()
-    if answer and by != "owner":
+    if answer and not pm.owner_said(by, kind):
         team = f"the {dk['mention']} team" if dk.get("mention") else "the owner"
         errs.append(f"policy-answered-escalation: {qid} is an escalation answered-by {by or 'nobody named'!r}; "
                     f"only its owner ({dk.get('owner', 'the owner')}) answers it in person (answered-by: owner), "

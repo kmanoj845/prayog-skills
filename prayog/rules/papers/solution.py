@@ -183,7 +183,7 @@ def not_added(cid: str, q: str, block: dict, owners: dict[str, dict], waiting: b
     trusted only for an option worded as the question's: as one the question marks, or, when the question marks
     none, as its option of the same letter."""
     log, entry = block["fields"], owners.get(q)
-    given = entry or (block if log.get("answered-by") == "owner" and not pm.blank(log.get("answer")) else None)
+    given = entry or (block if pm.owner_said(log.get("answered-by"), log.get("kind")) and not pm.blank(log.get("answer")) else None)
     if given is None:
         return "" if waiting and pm.blank(log.get("answer")) else f"rests on {q}, which its owner has not answered"
     f = given["fields"]
@@ -231,7 +231,7 @@ def late_contract_problems(m: dict, prd_ctrs: set[str], asked: dict[str, dict], 
         for b in pm.question_blocks(packet.read_text(encoding="utf-8")):
             f = b["fields"]
             ref = str(f.get("from", "")).split()
-            if len(ref) == 2 and ref[0] == "solution-questions" and f.get("answered-by") == "owner" \
+            if len(ref) == 2 and ref[0] == "solution-questions" and pm.owner_said(f.get("answered-by"), f.get("kind")) \
                     and not (pm.blank(f.get("answer")) and pm.blank(f.get("send-back"))):
                 owners[ref[1]] = b
     errs = []
