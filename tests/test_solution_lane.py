@@ -650,6 +650,17 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class NoRivalRecord(unittest.TestCase):
+    def test_a_no_rival_solution_record_may_carry_callouts(self) -> None:
+        """The sources rule asks a callout for every source that is not signed; the record must be able to hold it."""
+        m = {"item": "INIT-TST-001", "candidate": 2, "red_team": {"verdict": "no-rival"}, "read": [],
+             "callouts": [{"source": "impact", "what": "partly read"}]}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "docs" / "solution" / "INIT-TST-001" / "2.md"
+            errs = solution_lint.no_rival(m, "INIT-TST-001", path)
+            self.assertFalse([e for e in errs if "record alone" in e], errs)
+
+
 class ArtifactAt(unittest.TestCase):
     def test_a_path_is_its_most_specific_artifact(self):
         # {id} matches `INIT-TST-001-review` too: the review, questions and packet are never the solution

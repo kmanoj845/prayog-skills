@@ -78,7 +78,7 @@ settled) and the service catalog. Declare every file read in `read` (`prayog-ski
      fewer than the impact map; the map is the superset), another interface or contract, another data owner
      (`data`) — never only its words or its rollout (`same-shape`). Handoff outcome `pass`.
    - **No rival** — every attack failed: candidate 2 is its stamp and manifest alone (`item`, `candidate`,
-     `red_team` with `verdict: no-rival`, `handoff`, `read`, `sources`), no body. It shows at least the
+     `red_team` with `verdict: no-rival`, `handoff`, `read`, `sources`, and `callouts` for a source that needs one), no body. It shows at least the
      contract's number of attacks (`steps.write-solution-red.red-team.no-rival-min-attacks`), each with
      `holds`: why the decision held (`thin-no-rival`). Handoff outcome `no-rival`.
 6. **The same PRD: carry what candidate 1 settled.** Every answered question that applies to candidate 2

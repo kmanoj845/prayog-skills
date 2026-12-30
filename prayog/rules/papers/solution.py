@@ -233,10 +233,10 @@ def no_rival(m: dict, item: str, path: Path) -> list[str]:
     errs = []
     if m.get("candidate") != 2:
         errs.append(f"bad-manifest: candidate {m.get('candidate')!r} — the red team's record is candidate 2")
-    extra = sorted(set(m) - {"item", "candidate", "red_team", "handoff", "read", "sources", "returned"})
+    extra = sorted(set(m) - {"item", "candidate", "red_team", "handoff", "read", "sources", "callouts", "returned"})
     if extra:
         errs.append(f"bad-manifest: a no-rival candidate 2 is the record alone (item, candidate, red_team, handoff, "
-                    f"read, sources); it has {', '.join(extra)}")
+                    f"read, sources, callouts); it has {', '.join(extra)}")
     errs += pm.check_handoff(m, RED, "no-rival")
     return errs + pm.design_reads(m, item, RED, at=path)
 
