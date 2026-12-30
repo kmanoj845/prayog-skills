@@ -155,8 +155,8 @@ round the question is asked in — the report's current round; `prayog ask recor
 refuses a round below one already in the log: rounds only go up, and a
 round's questions sit together. That is about new questions: an entry already in
 the log is answered or amended where it stands, though later rounds follow it
-(behind a later round, an owner's answer is replaced only with `answered-by:
-owner`). `{i} of {k}` counts within that round: `i` is
+(in any round, an owner's answer is replaced only with `answered-by: owner`,
+and is never reopened). `{i} of {k}` counts within that round: `i` is
 1, 2, … for its questions in order, and `k` is how many the round has once its
 list is set (raise it, and say so, if a question appears mid-round; it never
 shrinks). Round 2 with three questions after one in round 1 reads

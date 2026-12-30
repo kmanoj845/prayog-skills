@@ -282,6 +282,32 @@ class EarlierRound(unittest.TestCase):
             self.assertIn("- answer: A\n- answered-by: owner", log.read_text(encoding="utf-8"))
             self.assertEqual(run("amend", str(log), "Q1", text=BODY + own.format(answer="B")).returncode, 0)
 
+    def test_an_owners_answer_of_the_latest_round_is_replaced_only_by_the_owners(self) -> None:
+        own = META.replace("answer: {answer}", "answer: {answer}\nanswered-by: owner")
+        acting = META.replace("answer: {answer}", "answer: {answer}\nanswered-by: acting")
+        for first in (own, META):   # an answer naming nobody is read as the owner's (pm.lane_answers)
+            with tempfile.TemporaryDirectory() as d:
+                log = Path(d) / "INIT-X-001" / "questions.md"
+                log.parent.mkdir()
+                self.assertEqual(run("record", str(log), text=BODY + first.format(answer="A")).returncode, 0)
+                before = log.read_text(encoding="utf-8")
+                r = run("amend", str(log), "Q1", text=BODY + acting.format(answer="B"))
+                self.assertIn("not-owner-answer", r.stdout)
+                for meta in (self.unanswered, own.replace("answer: {answer}\n", "")):
+                    self.assertIn("not-owner-answer", run("amend", str(log), "Q1", "--open", text=BODY + meta).stdout)
+                self.assertEqual(log.read_text(encoding="utf-8"), before)
+                r = run("amend", str(log), "Q1", text=BODY + own.format(answer="B"))
+                self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_an_acting_answer_is_replaced_by_anyone(self) -> None:
+        acting = META.replace("answer: {answer}", "answer: {answer}\nanswered-by: acting")
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "INIT-X-001" / "questions.md"
+            log.parent.mkdir()
+            self.assertEqual(run("record", str(log), text=BODY + acting.format(answer="A")).returncode, 0)
+            r = run("amend", str(log), "Q1", text=BODY + acting.format(answer="B"))
+            self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_new_targets_of_an_earlier_round_are_still_checked(self) -> None:
         """An answered earlier-round entry is history to the lint; targets the amend changes are checked here."""
         with tempfile.TemporaryDirectory() as d:

@@ -27,8 +27,8 @@ finding the log already had elsewhere does not stop the record: it is reported
 after it, and the exit is 1 until the log is clean.
 
 An entry already in the log is answered or amended where it stands, though later
-rounds follow it; a new question is never added behind them. Behind a later
-round, an owner's answer is replaced only with `answered-by: owner`.
+rounds follow it; a new question is never added behind them. In any round, an
+owner's answer is replaced only with `answered-by: owner`, never reopened.
 
 A pause records each open question with an empty answer (--open). The next
 run asks it again in chat, one question per turn, and records the answer the
@@ -323,18 +323,31 @@ def misplaced(rnd: int, n: int, others: list[dict]) -> list[str]:
                                      f"round)"]
 
 
+def owner_problems(q: dict, held: str) -> list[str]:
+    """An owner's answer (or send-back) is replaced only by the owner's, in any round. An entry naming nobody is
+    the owner's (pm.lane_answers), so it is replaced by one naming the owner or, as before, nobody."""
+    was = pm.question_blocks(held)[0]
+    f = was["fields"]
+    if pm.blank(f.get("answer")) and pm.blank(f.get("send-back")):
+        return []   # nothing answered yet
+    by = str(f.get("answered-by") or "").strip()
+    allowed = {"owner"} if by == "owner" else {"owner", ""} if not by else None
+    given = not (pm.blank(str(q.get("answer", ""))) and pm.blank(str(q.get("send-back", ""))))
+    if allowed is None or (given and str(q.get("answered-by") or "").strip() in allowed):
+        return []
+    return [f"not-owner-answer: {was['id']} holds its owner's answer; only the owner's replaces it "
+            f"(answered-by: owner)"]
+
+
 def earlier_round_problems(log: Path, q: dict, held: str) -> list[str]:
-    """What guards an entry changed in place behind a later round: its owner's answer is replaced only by the
-    owner's, and targets the change brings are checked (the lint takes an answered earlier entry as history)."""
+    """What guards an entry changed in place behind a later round: targets the change brings are checked (the lint
+    takes an answered earlier entry as history)."""
     blocks = pm.question_blocks(log.read_text(encoding="utf-8"))
     was = pm.question_blocks(held)[0]
     rnd = lambda b: int(re.match(r"\d*", str(b["fields"].get("round", ""))).group(0) or 0)  # noqa: E731
     if rnd(was) >= max(rnd(b) for b in blocks):
         return []
     errs = []
-    if was["fields"].get("answered-by") == "owner" and q.get("answered-by") != "owner":
-        errs.append(f"not-owner-answer: {was['id']} holds its owner's answer; only the owner's replaces it "
-                    f"(answered-by: owner)")
     if pm.targets(q) != pm.targets(was["fields"]):
         known, _ = pm.lane_ids(log)
         fields = {k: v for k, v in q.items() if k != "options"}
@@ -456,7 +469,7 @@ def main(argv: list[str]) -> int:
             q["i"] = same + 1
             q["k"] = max(int(q.get("k") or 0), q["i"])
     if not errs and resume:
-        errs += earlier_round_problems(log, q, resume.group(0))
+        errs += owner_problems(q, resume.group(0)) + earlier_round_problems(log, q, resume.group(0))
     if is_open and not pm.blank(str(q.get("answer", ""))):
         errs.append("bad-field: --open records an unanswered question; drop the answer, or record without --open")
     if not is_open and pm.blank(str(q.get("answer", ""))) and pm.blank(str(q.get("send-back", ""))):
