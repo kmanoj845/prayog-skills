@@ -100,6 +100,9 @@ Follow these steps in order. They are not advice.
 7. **Route every open item** with G6: `product`, `domain`, `engineering` or `auto-fix`. Only `product` and
    `domain` become questions; the list's length is `{total}` in `Q{n} of {total}`. The signed papers have no
    open product question (their gates refuse one), so grounding asks only what it finds in this repo.
+   First set each thing a finding asks to be built or changed against the signed PRD's constraints and business
+   rules. One that goes against a PRD line is never carried forward as a requirement: route it as an open item
+   and name both lines.
 8. **Ask** the product and domain questions (`prayog-skills/references/question-message.md` § Asking, § Targets), one per
    turn, Q1 first. `blocks: true` only when `/write-spec` would otherwise guess what a user sees, is refused, or
    keeps after a failure.

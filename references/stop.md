@@ -49,6 +49,11 @@ stop:
 | a setup or binding stop (§ Setup and binding stops) | whoever applies the programme setup (the platform engineer's team where governance binds one) |
 | **PRD rejected: re-triage** — a later lane (the impact map, spec review, solution review) finds the signed PRD wrong | the prd gate's decider team; NEXT: the PM re-triages the item as the next revision of its id (`ids.md` § Revisions) with a new intake issue, closes this item's ticket as stopped, and brings the findings to the new item themselves |
 
+**A signed PRD is wrong.** There is no in-place correction and no amendment. A wrong line that changes what is
+built is **PRD rejected: re-triage** above. A wrong line that changes nothing built (a statement the later work
+has overtaken) stays as it is: the lane that finds it says so in its own paper, naming the line and what is true,
+and the next revision of the item, if there is one, carries the correction.
+
 The handle comes from the bound teams governance writes into
 `.github/prayog/policy.json` (`deciders`: the decider role → its team). With no bound team,
 name the decider role and say the binding is missing.
