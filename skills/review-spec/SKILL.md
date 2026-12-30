@@ -116,8 +116,8 @@ bears on fails, `critical`.
 
 | Rows | `recommend.action` | Outcome → next |
 |---|---|---|
-| S10 `FAIL` | `stop` | `failed` — the signed PRD is wrong: stop with "PRD rejected: re-triage" (`prayog-skills/references/stop.md`) |
-| any other `critical` `FAIL` | `findings` | `findings` |
+| S10 `FAIL`, `cause: prd` | `stop` | `failed` — the signed PRD is wrong: stop with "PRD rejected: re-triage" (`prayog-skills/references/stop.md`) |
+| S10 `FAIL`, `cause: spec`, or any other `critical` `FAIL` | `findings` | `findings` |
 | otherwise | `pass` | `pass` → the spec pull request |
 
 **Decision packet.** At `pass`, every owner decision of the spec lane answered for the owner (`acting`,
@@ -161,7 +161,7 @@ path in the brief>"}`: the check rebuilds the brief from `at` and compares the t
 
 | Key | Rule |
 |---|---|
-| `rows` | S1–S10, each with a contract `row_verdict`, a `quote` that occurs verbatim in its `source` file, and a contract `severity`: `none` for `PASS` / `N/A`, `should-fix` or `critical` for `FAIL`; S1, S7 and S10 `FAIL`s are `critical`. S4 `covers` every decision id (`unscored-decision`) |
+| `rows` | S1–S10, each with a contract `row_verdict`, a `quote` that occurs verbatim in its `source` file, and a contract `severity`: `none` for `PASS` / `N/A`, `should-fix` or `critical` for `FAIL`; S1, S7 and S10 `FAIL`s are `critical`; an S10 `FAIL` adds `cause`: `spec` (the spec added the choice beyond the PRD) or `prd` (the signed PRD is wrong), and is never accepted at the cap (`unacceptable-row`). S4 `covers` every decision id (`unscored-decision`) |
 | `recommend` | `action` is a contract `review_action`, as derived; numbered `reasons`, each citing a row |
 | `round`, `history`, `carried` | the round ledger (`escalation.md`): same round as the spec and test cases (`round-mismatch`); every earlier round kept (`lost-history`); every finding of last round carried (`dropped-finding`) |
 | `escalation` | at the cap: `{q, choice, why, accepted?, extra_rounds?}` — `accept` lists every open critical row with its risk (`uncovered-risk`); `extend` once (`second-extension`); the action follows the choice: accept → `pass`, extend → `findings`, upstream (the cause is in the signed PRD) → `stop` with "PRD rejected: re-triage", stop → `stop` |

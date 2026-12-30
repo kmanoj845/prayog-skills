@@ -1625,6 +1625,16 @@
     "op": "manifest-set",
     "file": "fx-api/docs/spec/INIT-FX-030/review.md",
     "path": [
+     "rows",
+     "S10",
+     "cause"
+    ],
+    "value": "prd"
+   },
+   {
+    "op": "manifest-set",
+    "file": "fx-api/docs/spec/INIT-FX-030/review.md",
+    "path": [
      "recommend"
     ],
     "value": {

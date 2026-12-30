@@ -34,11 +34,13 @@ example.
 
 | Rows | `recommend.action` | Outcome → next |
 |---|---|---|
-| S10 `FAIL` | `stop` | `failed` → the stop "PRD rejected: re-triage": the PM re-triages the item as the next revision of its id |
-| any other `critical` `FAIL` | `findings` | `findings` → `/write-spec` |
+| S10 `FAIL`, `cause: prd` | `stop` | `failed` → the stop "PRD rejected: re-triage": the PM re-triages the item as the next revision of its id |
+| S10 `FAIL`, `cause: spec`, or any other `critical` `FAIL` | `findings` | `findings` → `/write-spec` |
 | otherwise | `pass` | `pass` → the spec pull request |
 
 S1, S7 and S10 `FAIL`s are always `critical`: S1 and S7 leave a requirement
 unbuilt or unprovable (no task, no case, or a proof that never runs it), and
-S10 is the product boundary. Every reason in `recommend.reasons` cites the row
+S10 is the product boundary. An S10 `FAIL` records its `cause` in the row: `spec` when the spec added a choice
+the PRD does not make and can drop it or follow the PRD; `prd` only when the signed PRD itself is wrong, so no
+spec can be right. An S10 `FAIL` is never accepted at the cap. Every reason in `recommend.reasons` cites the row
 it comes from (`S1`…`S10`).
