@@ -1836,7 +1836,7 @@ steps:
     lane: spec
     profile: app
     dispatch: manual
-    produces: [spec-review]
+    produces: [spec-review, spec-decisions]
     forge:
       commit_workspace: optional
     loop: { max-rounds: 5, on-exhausted: escalate, kind: spec-escalation }

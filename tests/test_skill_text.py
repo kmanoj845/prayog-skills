@@ -10,6 +10,15 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_the_spec_judge_writes_the_decision_packet(self) -> None:
+        """references/decision-packet.md: each lane's judge writes its packet; the spec gate reads it."""
+        import json
+        lock = json.loads((ROOT / "delivery-contract.lock.json").read_text(encoding="utf-8"))
+        self.assertIn("spec-decisions", lock["nodes"]["review-spec"]["produces"])
+        text = " ".join((ROOT / "skills" / "review-spec" / "SKILL.md").read_text(encoding="utf-8").split())
+        for said in ("**Decision packet.**", "docs/spec/{id}/decisions.md", "--open", "`provisional:`"):
+            self.assertIn(said, text)
+
     def test_the_spec_resolve_step_marks_the_adrs_the_owner_settled(self) -> None:
         """The spec gate refuses an adr-required decision whose ADR is not accepted."""
         import json

@@ -27,6 +27,8 @@ Output (contract path, walk-time, dropped at the spec gate):
 
 - **spec-review** → `docs/spec/{id}/review.md`, also posted on the spec pull
   request (evidence off-tree)
+- **spec-decisions** → `docs/spec/{id}/decisions.md`, when something of the lane was answered for the owner
+  (§ Next step)
 
 **Unknowns to knowns.** Every assumption the paper rests on is in its register, closed here or handed to a
 named later lane, as `prayog-skills/references/assumptions.md` defines.
@@ -71,7 +73,8 @@ Follow these steps in order. They are not advice.
    Check each claim against the code and the grounding, not against the
    spec's own description of itself.
 6. **Recommend** the action the rows derive (§ Next step), with numbered
-   reasons, each citing its row.
+   reasons, each citing its row. At `pass`, write the decision packet (§ Next step,
+   Decision packet).
 7. **At the cap** (contract `steps.review-spec.loop`), when the rows would
    send the spec round again: do not loop; ask the escalation question
    (`prayog-skills/references/question-message.md` § Asking, § Targets) as
@@ -116,6 +119,13 @@ bears on fails, `critical`.
 | S10 `FAIL` | `stop` | `failed` — the signed PRD is wrong: stop with "PRD rejected: re-triage" (`prayog-skills/references/stop.md`) |
 | any other `critical` `FAIL` | `findings` | `findings` |
 | otherwise | `pass` | `pass` → the spec pull request |
+
+**Decision packet.** At `pass`, every owner decision of the spec lane answered for the owner (`acting`,
+`policy`) goes into `docs/spec/{id}/decisions.md`, one entry each
+(`prayog-skills/references/decision-packet.md` § The judge): `python3 prayog-skills/bin/prayog ask record
+docs/spec/{id}/decisions.md --open`, its meta naming `from:` (`spec-questions Q<n>`) and `provisional:` (the
+answer given). Nothing answered for the owner → no packet. Never answer an entry: the owner does, at
+`/resolve-spec`, and the spec gate refuses until then (`owner-decisions-unresolved`). Commit it with the review.
 
 ## End of run
 

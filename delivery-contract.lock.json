@@ -1363,7 +1363,8 @@
         "failed": "stop"
       },
       "produces": [
-        "spec-review"
+        "spec-review",
+        "spec-decisions"
       ]
     },
     "review-ux": {
@@ -2330,7 +2331,8 @@
       "handoff_from": "spec-review",
       "validator": "papers.spec_review",
       "produces": [
-        "spec-review"
+        "spec-review",
+        "spec-decisions"
       ],
       "consumes": [
         {
