@@ -14,7 +14,9 @@ reasons, no view of the work:
 `/<skill> <args>` is the run's own invocation as its skill names it (for
 example `/review-solution INIT-XXX-001`, `/write-solution-red INIT-XXX-001`). `<path>` is the repo's absolute path, written from `~`
 when it is under the home directory (the record keeps the brief, and a home directory holds the user's name),
-so a sub-agent that does not start in the repo finds it; it is the brief's only
+so a sub-agent that does not start in the repo finds it. Any other location a
+paper or record names is written from the repo's root or from `~` too: `check`
+refuses a home-directory path. It is the brief's only
 variable part, and it may be left out with its words (`in the repo at`).
 Otherwise end the run with that invocation as the next step, in a new chat.
 

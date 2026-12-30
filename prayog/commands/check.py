@@ -622,16 +622,17 @@ def _relative(text: str, repo: Path) -> str:
 HOME_PATH = re.compile(r"(?<![\w.~-])(?:/home/|/Users/|[A-Za-z]:\\{1,2}Users\\{1,2})[\w.-]+(?=[/\\])")
 
 
-def home_path_warnings(repo: Path) -> None:
-    """Warn about each paper or record about to be committed (new or changed under docs/ or contracts/) that holds
-    an absolute home-directory path: it would publish the user's name. The warning never repeats the path."""
+def home_path_refusals(repo: Path) -> list[str]:
+    """Refuse each paper or record about to be committed (new or changed under docs/ or contracts/) that holds
+    an absolute home-directory path: it would publish the user's name. The refusal never repeats the path."""
     import subprocess
     r = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "-z", "--untracked-files=all", "--",
                         "docs", "contracts"], capture_output=True, text=True)
     top = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
                          capture_output=True, text=True).stdout.strip()
     if r.returncode or not top:
-        return
+        return []
+    out = []
     for entry in r.stdout.split("\0"):
         p = Path(top) / entry[3:]
         if len(entry) < 4 or p.suffix not in (".md", ".yaml", ".yml", ".json") or not p.is_file():
@@ -639,9 +640,10 @@ def home_path_warnings(repo: Path) -> None:
         lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
         at = [str(i) for i, line in enumerate(lines, 1) if HOME_PATH.search(line)]
         if at:
-            pm._WARNINGS.append(f"home-path: {p} holds an absolute home-directory path (line {', '.join(at)}) — "
+            out.append(f"home-path: {p} holds an absolute home-directory path (line {', '.join(at)}) — "
                                 f"write it from the repo's root or from `~` before you commit: it publishes the "
                                 f"user's name")
+    return out
 
 
 def check(node: str, iid: str, repo: Path, kind: str | None = None, at: dict | None = None,
@@ -659,7 +661,8 @@ def check(node: str, iid: str, repo: Path, kind: str | None = None, at: dict | N
         r = check_step(node, iid, repo, at=at, kind=kind) | {"record": None}
     else:
         raise KeyError(node)
-    home_path_warnings(repo)
+    if paths := home_path_refusals(repo):
+        r |= {"verdict": "FAIL", "findings": r["findings"] + [_finding(e) for e in paths], "next": []}
     r["findings"] = [f | {"message": _relative(f["message"], repo)} for f in r["findings"]]
     r["drop"] = [_relative(str(d), repo) for d in r["drop"]]
     r["accepted_risks"] = [_relative(x, repo) for x in r["accepted_risks"]]

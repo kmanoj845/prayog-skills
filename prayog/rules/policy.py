@@ -12,7 +12,7 @@ One verdict, `prayog`, from five rules (each a list of what is wrong, each namin
   routing  the head is a branch kind the base role accepts, its item id matches its kind's format, a task or
            closeout branch merges into its own item's feature branch, and the head meets its containment rule
            (an integrate head contains the tip of feature/{id}: read through the compare API). One head more: the
-           integration branch of the same repo into feature/{id}, for a harness pin sync and nothing else
+           pin-sync/{id} branch of the same repo into feature/{id}, for a harness pin sync and nothing else
   labels   each label the head's branch kind requires (policy.json required_labels) is on the pull request and
            was last applied by someone who is not an author of it (authors); a bot counts as a person
   papers   no path the pull request's gate drops (policy.json gates.<gate>.drops) exists at the head
@@ -376,14 +376,28 @@ HARNESS_PIN = "prayog-skills"   # where a repo mounts the harness: its submodule
 FILES_LISTED_MAX = 3000         # GitHub lists no more files of a pull request than this
 
 
+PIN_SYNC = "pin-sync/"         # pin-sync/{id}: the head of a harness pin sync into feature/{id}
+
+
+def is_pin_sync(cfg: dict[str, Any], head_ref: str, base_ref: str) -> bool:
+    return base_role(base_ref, cfg) == "feature" and head_ref == PIN_SYNC + base_ref.partition("/")[2]
+
+
 def pin_sync(cfg: dict[str, Any], f: Facts) -> list[str]:
-    """The integration branch into feature/{id}: taken only as a harness pin sync — the harness pin moves, and
+    """pin-sync/{id} into feature/{id}: taken only as a harness pin sync — the harness pin moves, and
     nothing changes but it and the harness paths. What the file list cannot tell: that the pin moves forward, or that
-    the harness files are the ones that pin renders."""
+    the harness files are the ones that pin renders.
+
+    It is a branch of its own so that it shares no commit status with the integration branch: a status is posted on
+    a commit, and the integration branch's head is also the head of its release pull request, whose hold a passing
+    sync would override. So a head that is the integration branch's tip is refused, as is one that cannot be told."""
     allowed = [str(p).rstrip("/") for p in cfg.get("harness_paths") or []]
     names = [str(x[k]) for x in f.files for k in ("filename", "previous_filename") if x.get(k)]
     other = sorted({n for n in names if n != HARNESS_PIN and not any(n.startswith(p + "/") for p in allowed)})
+    integration = (f.tips or {}).get(cfg["branches"].get("integration"))
     why = "is in another repository" if not f.own_head else \
+        f"has no commit of its own beside {cfg['branches'].get('integration')} (or its tip was not read)" \
+        if not integration or integration[0] == f.head_sha else \
         f"does not move the {HARNESS_PIN} pin" if HARNESS_PIN not in names else \
         f"also changes {', '.join(other[:3])}{' …' if len(other) > 3 else ''}" if other else \
         "lists as many files as GitHub lists at most, so the list may be cut" if len(f.files) >= FILES_LISTED_MAX \
@@ -394,7 +408,7 @@ def pin_sync(cfg: dict[str, Any], f: Facts) -> list[str]:
 
 def routing(cfg: dict[str, Any], f: Facts) -> list[str]:
     """`wrong-branch: …` (the branch kind, its item id, its item), or the containment rule's own refusal."""
-    if base_role(f.base_ref, cfg) == "feature" and f.head_ref == cfg["branches"].get("integration"):
+    if is_pin_sync(cfg, f.head_ref, f.base_ref):
         return pin_sync(cfg, f)
     ok, why = branch_name_verdict(f.head_ref, f.base_ref, cfg)
     if ok:
@@ -445,9 +459,10 @@ def papers(cfg: dict[str, Any], f: Facts) -> list[str]:
 
 def harness(cfg: dict[str, Any], f: Facts, head: dict[str, str]) -> list[str]:
     """A harness path changes only from a harness work branch. A standing branch as the head (integration into
-    release) carries changes already checked where they came in."""
+    release) carries changes already checked where they came in, and so does a pin sync (routing holds it to the
+    pin and the harness paths)."""
     if head.get("type") == "work" and head.get("kind") == cfg.get("harness_kind") \
-            or head.get("type") in cfg["branches"]["accepts"]:
+            or head.get("type") in cfg["branches"]["accepts"] or is_pin_sync(cfg, f.head_ref, f.base_ref):
         return []
     paths = [str(p) for p in cfg.get("harness_paths") or []]
     hit = [x["filename"] for x in f.files

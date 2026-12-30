@@ -1,4 +1,4 @@
-"""A feature/{id} branch takes a pull request from the integration branch for a harness pin sync, and nothing else."""
+"""A feature/{id} branch takes a pull request from pin-sync/{id} for a harness pin sync, and nothing else."""
 import copy
 import sys
 from pathlib import Path
@@ -20,11 +20,15 @@ def changed(*paths, status="modified") -> list[dict]:
 PIN = ("prayog-skills", ".github/prayog/policy.json", ".prayog/programme.json")
 
 
-def sync(files, base=FEATURE, head="develop", own=True) -> pe.Verdict:
-    return pe.evaluate(cfg(), facts(head, base, files=files, own_head=own))
+SYNC = "pin-sync/" + FEATURE.partition("/")[2]
+TIPS = {"develop": ("d" * 40, False)}
 
 
-def test_a_pin_sync_from_the_integration_branch_passes() -> None:
+def sync(files, base=FEATURE, head=SYNC, own=True, tips=TIPS) -> pe.Verdict:
+    return pe.evaluate(cfg(), facts(head, base, files=files, own_head=own, tips=tips))
+
+
+def test_a_pin_sync_from_its_own_branch_passes() -> None:
     for files in (changed("prayog-skills"), changed(*PIN)):
         v = sync(files)
         assert v.ok, v.why
@@ -51,15 +55,20 @@ def test_a_list_the_forge_may_have_cut_is_refused() -> None:
     assert codes(sync(changed("prayog-skills", *[f".github/f{i}" for i in range(2999)]))) == {"wrong-branch"}
 
 
-@pytest.mark.parametrize("head", ["main", "develop-x", "Develop", "harness/HARNESS-EX-001", TASK.replace("-TSK-W1-01", ""),
+@pytest.mark.parametrize("head", ["develop", "main", "pin-sync/INIT-OTHER-001", "pin-sync/x", "develop-x", "harness/HARNESS-EX-001", TASK.replace("-TSK-W1-01", ""),
                                   "feature/INIT-OTHER-001", "chore/pin"])
-def test_only_the_integration_branch(head) -> None:
+def test_only_the_items_pin_sync_branch(head) -> None:
     assert not sync(changed(*PIN), head=head).ok
 
 
 def test_a_branch_of_that_name_in_another_repo_is_refused() -> None:
     assert codes(sync(changed(*PIN), own=False)) == {"wrong-branch"}
-    assert codes(pe.evaluate(cfg(), facts("develop", FEATURE, files=changed(*PIN)))) == {"wrong-branch"}
+    assert codes(pe.evaluate(cfg(), facts(SYNC, FEATURE, files=changed(*PIN)))) == {"wrong-branch"}
+
+
+def test_the_integration_tip_itself_or_an_unread_tip_is_refused() -> None:
+    for tips in ({"develop": (HEAD, True)}, {}, None):
+        assert codes(sync(changed(*PIN), tips=tips)) == {"wrong-branch"}, tips
 
 
 def test_only_a_well_formed_feature_branch() -> None:
@@ -67,19 +76,23 @@ def test_only_a_well_formed_feature_branch() -> None:
 
 
 def test_the_hold_label_still_blocks() -> None:
-    v = pe.evaluate(cfg(), facts("develop", FEATURE, files=changed(*PIN), own_head=True, labels=["hold"]))
+    v = pe.evaluate(cfg(), facts(SYNC, FEATURE, files=changed(*PIN), own_head=True, tips=TIPS, labels=["hold"]))
     assert codes(v) == {"held"}
 
 
 @pytest.mark.parametrize("repo, ok", [("example-org/example-api", True), ("someone/example-api", False), (None, False)])
 def test_the_check_reads_the_heads_repository(tmp_path, repo, ok) -> None:
-    pr = {"number": 7, "head": {"sha": HEAD, "ref": "develop", "repo": repo and {"full_name": repo}},
+    pr = {"number": 7, "head": {"sha": HEAD, "ref": SYNC, "repo": repo and {"full_name": repo}},
           "base": {"ref": FEATURE}, "user": {"login": "dev"}, "labels": []}
 
     class Forge(FakeGitHub):
         def req(self, method, path, body=None, params=None):
             if path.endswith("/files"):
                 return changed(*PIN) if (params or {}).get("page", 1) == 1 else []
+            if path.endswith("/branches/develop"):
+                return {"commit": {"sha": "d" * 40}}
+            if "/compare/" in path:
+                return {"status": "diverged"}
             return super().req(method, path, body, params)
     gh = Forge(tmp_path, cfg(), pr)
     pg.run(gh, {"action": "opened", "pull_request": copy.deepcopy(pr)}, "url")
