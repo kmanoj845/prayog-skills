@@ -10,6 +10,9 @@ Refuses:
   missing-artifact      a contract this repo provides, or its review, is missing
   contract-lint / review-lint   a validator fails
   review-not-pass       the review recommends findings
+  stale-review          the contract (its version's folder) changed since the commit the review records reading it
+                        at (sources). Not a change: the owner's review record (manifest `review`), the stamp's
+                        `contributors`, and the callout of a row this review accepted
   envelope-mismatch     the contract's version, consumers or breaking differ from the signed solution
   unanswered-blocking-question   a blocking question is open in the contract's questions log
   owner-decisions-unresolved     the contract's decision packet (docs/contracts/{id}/{contract}-decisions.md) is
@@ -25,6 +28,9 @@ Exit 0 on PASS, 1 on FAIL. Stdlib only.
 """
 from __future__ import annotations
 
+import json
+import re
+import subprocess
 from pathlib import Path
 
 from prayog.rules.papers import contract as contract_lint
@@ -44,6 +50,51 @@ def design_solution(repo: Path, item: str) -> tuple[Path | None, str]:
         return None, (f"no docs/solution/{item}.md on {design.name}'s integration branch — its solution gate merges "
                       f"it there first")
     return design, ""
+
+
+MANIFEST = re.compile(r"(?ms)^(## manifest[^\n]*\n\s*```json[^\n]*\n)(.*?)(\n```)")
+
+
+def _as_judged(text: str, accepted: set[str]):
+    """A contract as its judge read it, without what may be written into it afterwards."""
+    head, sep, rest = text.partition("\n---\n") if text.startswith("---\n") else ("", "", text)
+    head = re.sub(r"(?m)^contributors:.*\n?", "", head + "\n").rstrip("\n")
+    hit = MANIFEST.search(rest)
+    if not hit:
+        return head, rest
+    try:
+        m = json.loads(hit.group(2))
+        m.pop("review", None)
+        callouts = [c for c in m.get("callouts") or [] if not (
+            isinstance(c, dict) and c.get("source") == contract_review_lint.SKILL and str(c.get("ref")) in accepted)]
+        m.pop("callouts", None)
+    except (ValueError, AttributeError, TypeError):
+        return head, rest
+    return head, rest[:hit.start(2)], rest[hit.end(2):], json.dumps([m, callouts], sort_keys=True)
+
+
+def stale_review(repo: Path, contract: Path, review: dict) -> str:
+    """Why the review is not of this contract ('' when it is, or outside a git checkout)."""
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)  # noqa: E731
+    top = git("rev-parse", "--show-toplevel").stdout.strip()
+    if not top or Path(top).resolve() != repo.resolve():
+        return ""
+    rel = contract.relative_to(repo).as_posix()
+    folder = contract.parent.relative_to(repo).as_posix()
+    commit = next((str(s.get("commit") or "") for s in review.get("sources") or []
+                   if isinstance(s, dict) and s.get("artifact") == "contract" and s.get("path") == rel), "")
+    old = git("show", f"{commit}:{rel}") if re.fullmatch(r"[0-9a-f]{7,40}", commit) else None
+    if old is None or old.returncode:
+        return f"the review records no commit it read {rel} at (sources: the contract's path and commit sha)"
+    accepted = {str(r.get("id")) for r in review.get("rows") or []
+                if isinstance(r, dict) and r.get("verdict") == "ACCEPTED"}
+    changed = set(git("diff", "--name-only", "--no-renames", "--relative", commit, "--", folder).stdout.splitlines())
+    changed |= set(git("ls-files", "--others", "--exclude-standard", "--", folder).stdout.splitlines())
+    if _as_judged(old.stdout, accepted) == _as_judged(contract.read_text(encoding="utf-8"), accepted):
+        changed.discard(rel)
+    else:
+        changed.add(rel)
+    return f"{', '.join(sorted(changed))} changed since {commit[:7]}, where the review read it" if changed else ""
 
 
 def gate(item: str, kind: str, repo: Path, gate: str, instance: dict | None = None) -> list[str]:
@@ -67,9 +118,14 @@ def gate(item: str, kind: str, repo: Path, gate: str, instance: dict | None = No
             continue
         refuse += [f"contract-lint: {e}" for e in contract_lint.lint(path)]
         refuse += [f"review-lint: {e}" for e in contract_review_lint.lint(review)]
-        action = ((pm.manifest(review.read_text(encoding="utf-8"))[0] or {}).get("recommend") or {}).get("action")
+        rm = pm.manifest(review.read_text(encoding="utf-8"))[0] or {}
+        action = (rm.get("recommend") or {}).get("action")
         if action != "pass":
             refuse.append(f"review-not-pass: the {cid} review recommends {action!r}")
+        why = stale_review(repo, path, rm)
+        if why:
+            refuse.append(f"stale-review: {cid}: {why} — judge the contract as it is now "
+                          f"(/review-contract {item} --contract {cid})")
         m = pm.manifest(path.read_text(encoding="utf-8"))[0] or {}
         for key in ("version", "breaking", "api"):
             if m.get(key) != env.get(key):

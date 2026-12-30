@@ -41,7 +41,10 @@ Follow `prayog-skills/references/next-step.md` § Start.
 
 Upstream inputs are read from their repo's integration branch, the lane's own from the lane's branch —
 `prayog-skills/references/sources.md` § Upstream; `prayog upstream` refuses to start without them. Record each
-in the manifest's `sources` at the commit read, and what was not as it should be in `callouts`.
+in the manifest's `sources` at the commit read, and what was not as it should be in `callouts`. The contract's
+row names the commit sha it was read at (commit it first): the gate refuses the review (`stale-review`) once
+anything in the version's folder differs from that commit, except the owner's review record (manifest `review`),
+the stamp's `contributors` and the callout of a row you accepted.
 
 Declare every file read in `read` (`prayog-skills/references/code-access.md` §
 Read scope; `borrowed-answer`).
