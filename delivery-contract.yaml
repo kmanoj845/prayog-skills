@@ -530,11 +530,12 @@ decision_kinds:
   # Escalation kinds (mid-build discoveries). Never answered by policy or by
   # whoever is acting: the owner decides, and the stop comment mentions the
   # team handle of `mention` (a decider, bound to a team in governance).
-  # spec-change reopens the spec lane (the spec PR becomes spec/stale);
+  # spec-change reopens the spec lane (the spec PR becomes spec/stale) and may be recorded in that lane's
+  # question log (`reopens`);
   # blocked names its dependency (`dependency: blocks`: the question
   # record's `blocks` field names an item, task, pull request or repo);
   # reclassify moves the item to another kind.
-  spec-change:      { lane: build, owner: tech-lead, ask: always, escalation: true, mention: design-decider }
+  spec-change:      { lane: build, owner: tech-lead, ask: always, escalation: true, mention: design-decider, reopens: spec }
   blocked:          { lane: build, owner: tech-lead, ask: always, escalation: true, mention: design-decider, dependency: blocks }
   reclassify:       { lane: pm, owner: product-manager, ask: always, escalation: true, mention: intent-decider }
   # the item's kind, attributes and id, confirmed by whoever triages it (the stamp's role: the PM, the

@@ -393,11 +393,12 @@ def _includable_problems(h: dict, target: str, f: dict) -> list[str]:
 
 def kind_problems(kind: str, lane: str) -> list[str]:
     """A question's decision kind is a contract kind its asker's lane may ask: its own
-    lane's kinds, and product (pm) kinds from a downstream lane."""
+    lane's kinds, product (pm) kinds from a downstream lane, and a kind that reopens the lane (`reopens`)."""
     lanes = pm.contract()["decision_kinds_lanes"]
     if kind not in lanes:
         return [f"bad-kind: {kind!r} is not a decision kind ({', '.join(sorted(lanes))})"]
-    if lanes[kind] != lane and not (lanes[kind] == "pm" and lane != "pm"):
+    if lanes[kind] != lane and not (lanes[kind] == "pm" and lane != "pm") \
+            and (pm.decision_kind(kind) or {}).get("reopens") != lane:
         return [f"bad-kind: the {lane} lane does not ask {kind!r} (a {lanes[kind]} decision)"]
     return []
 

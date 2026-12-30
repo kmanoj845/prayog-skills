@@ -774,6 +774,7 @@
 "decision_kinds.spec-change.lane",
 "decision_kinds.spec-change.mention",
 "decision_kinds.spec-change.owner",
+"decision_kinds.spec-change.reopens",
 "decision_kinds.spec-escalation",
 "decision_kinds.spec-escalation.ask",
 "decision_kinds.spec-escalation.escalation",

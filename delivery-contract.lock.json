@@ -767,7 +767,8 @@
       "owner": "tech-lead",
       "ask": "always",
       "escalation": true,
-      "mention": "design-decider"
+      "mention": "design-decider",
+      "reopens": "spec"
     },
     "blocked": {
       "lane": "build",

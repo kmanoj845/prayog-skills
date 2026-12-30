@@ -376,6 +376,18 @@ class LaneKinds(unittest.TestCase):
                 r = run("check", str(log), text=self.asked(kind, target))
                 self.assertIn(f"bad-target: Q1 targets {target}", r.stdout)
 
+    def test_a_spec_change_is_recorded_in_the_spec_lanes_log_as_its_owners(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log(d, "questions.md", "spec")
+            body = self.asked("spec-change", "SDC-01")
+            r = run("check", str(log), text=body)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            acting = self.meta.replace("answer: {answer}", "answer: {answer}\nanswered-by: acting")
+            self.assertIn("policy-answered-escalation", run("record", str(log), text=body + acting.format(answer="A")).stdout)
+            r = run("record", str(log), text=body + acting.replace("acting", "owner").format(answer="A"))
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("bad-kind", run("check", str(log), text=self.asked("blocked", "SDC-01")).stdout)
+
 
 class RoundNumbering(unittest.TestCase):
     """a log that recorded Q6–Q8 as round 4 after Q5's round 5 is refused."""
