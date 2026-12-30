@@ -37,7 +37,7 @@ Findings:
                        whoever is acting; only its owner answers it in person
                        (answered-by: owner)
   untargeted           a question with no meta `targets:` naming the ids it clears (an ASM, an OPQ, a decision
-                       PDC / SLD / SDC, or a rubric row); a review entry's target is its `from`, and an
+                       PDC / SLD / SDC, or a rubric row, or for a task record's `task-scope` question its task); a review entry's target is its `from`, and an
                        intake question (an ops-lane kind: triage) makes the item, so it has none
   bad-target           a target that is none of those, or an id the item's papers in this repo do not define (an
                        answered question of an earlier round is history: its ids may since be closed)
@@ -180,7 +180,7 @@ def lint(path: Path, review: bool = True) -> list[str]:
         # an answered question of an earlier round is history: its targets were defined when it was recorded,
         # and a later revise may close them (a settled OPQ is replaced everywhere it was cited)
         settled = qid not in current and not pm.blank(fields.get("answer"))
-        errs += target_problems(q, None if settled else known, rows) + register_problems(q, register)
+        errs += target_problems(q, None if settled else known, rows, own_task(path)) + register_problems(q, register)
         missing = [f for f in pm.contract()["question_fields"] if f not in fields and f not in ("kind", "answered-by")]
         if missing:
             errs.append(f"short-question: {qid} lacks {', '.join(missing)}")
@@ -295,10 +295,16 @@ def current_round(blocks: list[dict]) -> set[str]:
     return run
 
 
-def target_problems(q: dict, known: set[str] | None, rows: set[str]) -> list[str]:
+def own_task(path: Path) -> str | None:
+    """The task a task record's questions are about ({task} of its path), else None."""
+    return pm.path_slots(path).get("task") if pm.artifact_at(path) == "task-record" else None
+
+
+def target_problems(q: dict, known: set[str] | None, rows: set[str], task: str | None = None) -> list[str]:
     """Each question names what it clears (`targets:`), and each target is an unknown of the item's papers: an
     assumption register entry, an open question, a decision, or a rubric row (references/question-message.md
-    § Targets). A review entry (`from: review <check> <ref>`) is targeted by its `from`."""
+    § Targets). A review entry (`from: review <check> <ref>`) is targeted by its `from`; a `task-scope` question
+    in the record of `task` may target that task, the one thing it clears."""
     qid, fields = q["id"], q["fields"]
     if pm.REVIEW_FROM.match(str(fields.get("from", ""))) or \
             (pm.decision_kind(str(fields.get("kind") or "")) or {}).get("lane") == "ops":
@@ -310,7 +316,7 @@ def target_problems(q: dict, known: set[str] | None, rows: set[str]) -> list[str
     errs = []
     for t in got:
         kind = t.split("-", 1)[0] if "-" in t else ""
-        if t in rows:
+        if t in rows or (t == task and fields.get("kind") == "task-scope"):
             continue
         if kind not in pm.TARGET_KINDS:
             errs.append(f"bad-target: {qid} targets {t}, which is not an assumption, open question, decision or "

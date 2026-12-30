@@ -339,7 +339,8 @@ def earlier_round_problems(log: Path, q: dict, held: str) -> list[str]:
         known, _ = pm.lane_ids(log)
         fields = {k: v for k, v in q.items() if k != "options"}
         errs += questions_lint.target_problems({"id": was["id"], "fields": fields}, known,
-                                               set(pm.check_rows(*pm.contract()["ids"]["checks"])))
+                                               set(pm.check_rows(*pm.contract()["ids"]["checks"])),
+                                               questions_lint.own_task(log))
     return errs
 
 
@@ -398,7 +399,8 @@ def precheck(args: list[str]) -> int:
         if placed:
             known, register = pm.lane_ids(log)
             block = {"id": f"Q{n}", "fields": {k: str(v) for k, v in q.items() if k != "options"}}
-            errs += questions_lint.target_problems(block, known, set(pm.check_rows(*pm.contract()["ids"]["checks"])))
+            errs += questions_lint.target_problems(block, known, set(pm.check_rows(*pm.contract()["ids"]["checks"])),
+                                                   questions_lint.own_task(log))
             errs += questions_lint.register_problems(block, register)
     print("FAIL  fix the body before you ask it:" if errs else "PASS  the body is complete; ask it as checked")
     for e in errs:

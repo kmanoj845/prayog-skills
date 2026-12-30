@@ -341,6 +341,42 @@ class CheckAgreesWithRecord(unittest.TestCase):
         self.check(self.body.replace("** interface", "** contract-scope"), "bad-kind")
 
 
+class LaneKinds(unittest.TestCase):
+    """The question a skill says to record, where it says to record it, is recorded."""
+
+    def log(self, d: str, rel: str, lane: str) -> Path:
+        log = Path(d) / "docs" / "spec" / "INIT-X-001" / rel
+        log.parent.mkdir(parents=True)
+        log.write_text(f"---\nlane: {lane}\n---\n\n# Questions\n\n", encoding="utf-8")
+        spec = Path(d) / "docs" / "spec" / "INIT-X-001"
+        (spec / "spec.md").write_text('## manifest\n\n```json\n{"decisions": [{"id": "SDC-01"}], '
+                                      '"assumptions": [{"id": "ASM-01"}]}\n```\n', encoding="utf-8")
+        (spec / "manifest.yaml").write_text('{"tasks": [{"id": "TSK-W1-01"}, {"id": "TSK-W1-02"}]}', encoding="utf-8")
+        return log
+
+    def asked(self, kind: str, target: str) -> str:
+        return BODY.replace("**Decision:** scope", f"**Decision:** {kind}").replace(
+            "round 1, 1 of 2", f"round 1, 1 of 2   (targets: {target})")
+
+    meta = META.replace("targets: R18\n", "")
+
+    def test_a_task_scope_question_targets_its_own_task(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log(d, "tasks/TSK-W1-02.md", "build")
+            body = self.asked("task-scope", "TSK-W1-02")
+            r = run("check", str(log), text=body)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            r = run("record", str(log), text=body + self.meta.format(answer="A"))
+            self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_only_a_task_scope_question_and_only_its_own_task(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log(d, "tasks/TSK-W1-02.md", "build")
+            for kind, target in (("task-scope", "TSK-W1-01"), ("test-evidence", "TSK-W1-02")):
+                r = run("check", str(log), text=self.asked(kind, target))
+                self.assertIn(f"bad-target: Q1 targets {target}", r.stdout)
+
+
 class RoundNumbering(unittest.TestCase):
     """a log that recorded Q6–Q8 as round 4 after Q5's round 5 is refused."""
 

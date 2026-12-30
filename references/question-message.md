@@ -258,7 +258,8 @@ in its words but not in `targets:` is not asked, and an answer settles only
 its targets — mentioned is not settled. An assumption question that closes
 several assumptions targets each, and records each one's close (`item-closes`).
 A packet entry keeps its question's targets; a review entry is targeted by its
-`from`; an intake question (`triage`) makes the item and has none.
+`from`; an intake question (`triage`) makes the item and has none; a `task-scope` question in a task record that
+clears no other named unknown targets its own task (`targets: TSK-W1-02`).
 
 ## Context gaps
 

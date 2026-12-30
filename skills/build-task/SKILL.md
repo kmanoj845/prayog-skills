@@ -103,7 +103,8 @@ Follow these steps in order. They are not advice.
 8. **Build** until the tests pass, touching only the task's declared files
    (the case tests are always in scope). Load only the task's `context`.
    - A file outside the declared files is a `task-scope` question (you may
-     propose it; record the answer as a deviation with its `files`).
+     propose it; record the answer as a deviation with its `files`). When it
+     clears no other named unknown, its `targets:` is this task's id.
    - A change the spec does not allow is a `spec-change` escalation, a
      dependency you cannot build past is `blocked`, a different kind of work
      is `reclassify`: stop (§ Stop). Escalations are never deviations.
