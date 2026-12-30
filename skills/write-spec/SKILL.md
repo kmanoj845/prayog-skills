@@ -86,6 +86,12 @@ Follow these steps in order. They are not advice.
    under the PRD and contracts, a run-time difference, needed by later
    initiatives, one concern not already recorded); say which parts it
    passes. Options that break the PRD or a contract are not options.
+   Draft `spec.md` now, before the first question: its `## manifest` with the
+   inventory's `decisions` (`id`, `kind`, `decision`) and the `assumptions`
+   register holding every `ASM-nn` an `[assumed]` fact names. A question's
+   target and its assumed facts are read from the item's papers, so
+   `prayog ask` refuses one the draft does not hold yet (`bad-target`,
+   `unregistered-assumed`). Step 11 completes the same file.
 5. **Ask** (`prayog-skills/references/question-message.md` § Asking, § Targets): one question per turn, Q1 first.
 6. **On each answer**, record it: pipe the question's body with a meta block (the answer, `raiser`,
    `blocks`, `round`; `applies-to: 1`, the default: one document; and, for

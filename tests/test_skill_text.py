@@ -9,6 +9,13 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_the_spec_writer_drafts_what_its_questions_target_before_asking(self) -> None:
+        """ask record refuses a target or an [assumed] entry no paper of the item holds yet."""
+        text = (ROOT / "skills" / "write-spec" / "SKILL.md").read_text(encoding="utf-8")
+        before = " ".join(text[text.index("**Decisions inventory"):text.index("5. **Ask**")].split())
+        for said in ("Draft `spec.md`", "`## manifest`", "`decisions`", "`assumptions`", "before the first question"):
+            self.assertIn(said, before)
+
     def test_a_role_profile_mounts_the_skills_that_run_on_its_repo_only(self) -> None:
         """meta-pm mounts the PM lane, solution-design the design lanes (by each node's profile), both the shared ops
         skills; a design skill on meta, or a design repo missing one, is refused."""
@@ -151,8 +158,7 @@ class TextTest(unittest.TestCase):
 
     def test_no_text_tells_a_skill_to_write_handoff_next(self) -> None:
         """walk 216 (L6): five skills said `{stage, outcome, next}` while the check refuses `next`."""
-        import re
-        bad = [f"{p.relative_to(ROOT)}:{i}" for p in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("references/*.md")]
+                bad = [f"{p.relative_to(ROOT)}:{i}" for p in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("references/*.md")]
                for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
                if "handoff" in line and re.search(r"outcome, next\}|`next` (is|from) the workflow", line)]
         self.assertEqual(bad, [])
