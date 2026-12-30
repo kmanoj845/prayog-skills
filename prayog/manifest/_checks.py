@@ -28,11 +28,19 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
     """
     c = pm.contract()
     nodes = c["nodes"]
-    here = here or pm.docs_root(path)
+    here = here or _paper_repo(path)
     target = pm.outcome_target(stage, outcome, at) if stage in c["skills"] else \
         (nodes.get(stage, {}).get("outcomes") or {}).get(outcome)
     if target == "stop" and outcome == "pass":   # the step's own hop ends here; the item goes on in its kind graph
         target = _graph_next(stage, at, iid, here) or target
+    judged_promoted = FOLD_AFTER.get((stage, at, outcome))
+    if judged_promoted and _already_folded(here, iid, *judged_promoted[1:]):
+        target = pm.outcome_target(judged_promoted[0], "folded", "fold")   # judged after the fold: go on
+    if stage == "write-solution" and outcome == "folded" and pm.rule("papers.solution").fold_changed(path):
+        target = "review-solution"   # the fold changed the signed-off paper: judged again, then the pull request
+    if stage == "resolve-spec" and outcome == "pass" \
+            and pm.rule("gates.spec").change_requests_open(path.parent / "spec.md"):
+        target = "write-spec"   # the owner asked for a change in the review: its author folds it first
     chain: list[str] = ["/sync-board"] if ((nodes.get(stage) or {}).get("forge") or {}).get("sync_board") else []
     runs_in, judged = here.name, False
     while target and len(chain) < 6:
@@ -42,7 +50,8 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
             chain = [f"answer the blocking questions in {questions or 'questions.md'}, then /{stage} {iid}"]
             break
         if kind == "skill":
-            word = _target_stage(stage, at, outcome, target)
+            word = _judge_words(target, path) if target in BRIEFED_JUDGES else \
+                _target_stage(stage, at, outcome, target)
             if not [x for x in chain if x != "/sync-board"]:
                 runs_in = _runs_in(target, here)
                 judged = any(lane.get("judge") == target for lane in c["lanes"].values())
@@ -66,6 +75,46 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
     why += list(notes or [])
     why += [f"also /ground-solution {iid} in {', '.join(others)}"] if others else []
     return ["Next: " + line + " — " + "; ".join(why)]
+
+
+# a judge launched as a sub-agent gets its invocation verbatim (judge_context): the Next line names it the same way
+BRIEFED_JUDGES = ("review-solution", "review-contract")
+
+
+def _judge_words(target: str, path: Path) -> str | None:
+    """What follows the item id in a briefed judge's invocation: the contract for review-contract; never a stage."""
+    if target != "review-contract":
+        return None
+    # the paper's own field first: contracts/{id}-{contract}/ does not split unambiguously by its path
+    cid = (pm.artifact_doc(path) if path.is_file() else {}).get("contract") or pm.path_slots(path).get("contract")
+    return f"--contract {cid}" if cid else None
+
+
+def _paper_repo(path: Path) -> Path:
+    """The repo a paper belongs to: a published contract sits under contracts/, every other paper under docs/."""
+    parts = path.resolve().parts
+    if "docs" not in parts and "contracts" in parts:
+        return Path(*parts[:len(parts) - 1 - parts[::-1].index("contracts")])
+    return pm.docs_root(path)
+
+
+# the judgement of a promoted paper that leads to the fold -> (the author, the paper's artifact, its validator)
+FOLD_AFTER = {("review-solution", "promoted", "pass"): ("write-solution", "solution", "papers.solution"),
+              ("run-readiness", "promoted", "pass"): ("write-prd", "prd", "papers.prd")}
+
+
+def _already_folded(repo: Path, iid: str, art: str, validator: str) -> bool:
+    """The promoted paper carries the fold, and no answer since is left out of it."""
+    paper = repo / str(pm.contract()["artifacts"][art]["path"]).replace("{id}", iid)
+    if not paper.is_file():
+        return False
+    handoff = (pm.manifest(paper.read_text(encoding="utf-8"))[0] or {}).get("handoff") or {}
+    if handoff.get("outcome") != "folded":
+        return False
+    seen = len(_WARNINGS)
+    findings = pm.rule(validator).lint(paper)
+    del _WARNINGS[seen:]   # this looks up one fact; the paper's own check reports its warnings
+    return not any(f.split(":")[0].endswith("-unfolded") or f.startswith("fold-unapplied:") for f in findings)
 
 
 def _graph_next(stage: str, at: str | None, iid: str, here: Path) -> str | None:
@@ -393,11 +442,12 @@ def _includable_problems(h: dict, target: str, f: dict) -> list[str]:
 
 def kind_problems(kind: str, lane: str) -> list[str]:
     """A question's decision kind is a contract kind its asker's lane may ask: its own
-    lane's kinds, and product (pm) kinds from a downstream lane."""
+    lane's kinds, product (pm) kinds from a downstream lane, and a kind that reopens the lane (`reopens`)."""
     lanes = pm.contract()["decision_kinds_lanes"]
     if kind not in lanes:
         return [f"bad-kind: {kind!r} is not a decision kind ({', '.join(sorted(lanes))})"]
-    if lanes[kind] != lane and not (lanes[kind] == "pm" and lane != "pm"):
+    if lanes[kind] != lane and not (lanes[kind] == "pm" and lane != "pm") \
+            and (pm.decision_kind(kind) or {}).get("reopens") != lane:
         return [f"bad-kind: the {lane} lane does not ask {kind!r} (a {lanes[kind]} decision)"]
     return []
 
@@ -532,6 +582,8 @@ def gate_main(argv: list[str], module: str, doc: str) -> int:
             refuse += unconfined
         for r in refuse:
             print(f"REFUSE  {r}")
+        for w in warnings():
+            print(f"WARN  {w}")
         for d in drops if not refuse else []:
             print(f"drop: {d}")
         for r in (mod.accepted_risks(iid, kind, repo, gate) if kind and hasattr(mod, "accepted_risks") else []) \

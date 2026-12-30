@@ -211,6 +211,19 @@ class FeatureItemAcrossTwoReposTest(unittest.TestCase):
         self.assertEqual(shop(f)[1], ["bad-facts: tickets.INIT-SHOP-012/shop-api/TSK-W2-01.assignees is a list of "
                                       "logins"])
 
+    def test_a_task_waits_for_the_tasks_it_depends_on_and_its_wave_lists_the_states(self) -> None:
+        f = facts("INIT-SHOP-012")
+        f["reached"].append("plan")
+        first, second = (f"INIT-SHOP-012/shop-api/TSK-W1-0{n}" for n in (1, 2))   # -02 depends on -01
+        f["tickets"][first], f["tickets"][second] = {}, {}
+        t = by_key(shop(f)[0])
+        self.assertEqual((t[first]["state"], t[second]["state"]), ("ready", "planned"))
+        wave = t["INIT-SHOP-012/shop-api/W1"]["body"]
+        self.assertRegex(wave, r"\*\*TSK-W1-01\*\* .* — ready")
+        self.assertRegex(wave, r"\*\*TSK-W1-02\*\* .* — planned")
+        f["tickets"][first] = {"reached": ["task"]}
+        self.assertEqual(by_key(shop(f)[0])[second]["state"], "ready")
+
     def test_with_one_service_repo_there_is_no_plan_and_a_task_is_ready_after_its_spec(self) -> None:
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)

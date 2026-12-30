@@ -41,10 +41,23 @@ Follow `prayog-skills/references/next-step.md` § Start.
 
 Upstream inputs are read from their repo's integration branch, the lane's own from the lane's branch —
 `prayog-skills/references/sources.md` § Upstream; `prayog upstream` refuses to start without them. Record each
-in the manifest's `sources` at the commit read, and what was not as it should be in `callouts`.
+in the manifest's `sources` at the commit read, and what was not as it should be in `callouts`. The contract's
+row names the commit sha it was read at (commit it first): the gate refuses the review (`stale-review`) once
+anything in the version's folder differs from that commit, except the owner's review record (manifest `review`),
+the stamp's `contributors` and the callout of a row you accepted.
 
 Declare every file read in `read` (`prayog-skills/references/code-access.md` §
 Read scope; `borrowed-answer`).
+
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog lint contract` lists on the
+contract under review, answer in one line: did the read influence the work?
+Put the line in the report, above its manifest. "Yes" is a blocking finding:
+the row it bears on fails, `critical`.
+
+A warning on your own report (`prayog lint contract-review`) is not yours to answer: put it in your
+end-of-run reply; the contract gate's decider answers it on the gate's pull request.
 
 ## Rows
 
@@ -129,7 +142,9 @@ paths; the review is its first comment.
 
 ## NON-NEGOTIABLE
 
-1. Write only `docs/contracts/{id}/{contract}-review.md`.
+1. Write only `docs/contracts/{id}/{contract}-review.md`, and beside it what the check requires of the judge:
+   the decision packet (`docs/contracts/{id}/{contract}-decisions.md`, through `prayog ask`), the questions you
+   ask, and, for an accepted row, that row added to the signed paper's `callouts` (nothing else in that paper).
 2. Every consumer is checked against its real use.
 3. The outcome follows the table; never choose it.
 4. Fresh context only.

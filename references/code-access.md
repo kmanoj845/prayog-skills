@@ -25,7 +25,9 @@ catalog-only`.
 
 Every design paper declares what it read in its manifest's `read`: this
 repo's paths, and a clone beside it as `../<repo>/…`. Another item's papers,
-the harness and the agent runtimes' files are never read (`borrowed-answer`).
+the harness and the agent runtimes' files are never in scope
+(`borrowed-answer` or `read-outside-scope`: `manifest-core.md` § Reads outside
+the scope).
 
 ## What is never evidence
 

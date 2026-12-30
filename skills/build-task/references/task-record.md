@@ -25,11 +25,11 @@ Frontmatter: the stamp (`SKILL.md` § Stamp). Sections, in order:
 | `flow` | `feature`, as `prayog lint task plan` printed (`wrong-flow`) |
 | `branch` | the task branch, `{kind}/{id}-{task}` (`bad-branch`) |
 | `base` | `feature/{id}` (`bad-base`) |
-| `cases[]` | `{case, test}` for every case that covers the task; `test` names the file where the team keeps it (this repo, or `../<repo>/…` beside it), with `::<name>` if the file holds more than one, and the file names the case id (`untested-case`, `missing-case-test`, `unnamed-case-test`, `bad-case`). A test not seen failing before the code says so: `"failed-first": false` with a `why` — how it is known it can fail (an earlier task's behaviour already meets the case; it runs on a rig or a schedule) (`unexplained-pass-first`); omitted means it was seen failing. `/review-change` checks each such case |
-| `files[]` | every file in this repo the task touched, tests included; each in the task's declared files, a case test, or in an answered `task-scope` deviation's `files` (`out-of-scope-file`, `unrecorded-file`) |
+| `cases[]` | `{case, test}` for every case that covers the task; `test` names the file where the team keeps it (this repo, or `../<repo>/…` beside it), with `::<name>` if the file holds more than one, and the file names the case id (`untested-case`, `missing-case-test`, `unnamed-case-test`, `bad-case`). A test not seen failing before the code says so: `"failed-first": false` with a `why` — how it is known it can fail (an earlier task's behaviour already meets the case; it runs on a rig or a schedule) (`unexplained-pass-first`); omitted means it was seen failing. `fault`: the case's fault (test cases) put into the code, the test seen failing with it, and the fault taken out again (`no-fault-shown`, a warning); when it cannot be put in, leave it out and say why in `why`. `/review-change` checks each such case |
+| `files[]` | every file in this repo the task touched, tests included; each in the task's declared files, a case test, or in an answered `task-scope` deviation's `files`. A `create` entry with `*` in its file name takes exactly one file here, its own case tests aside: committed in `commits[]`, and new against `feature/{id}` (so it is judged before the task merges) (`out-of-scope-file`, `unrecorded-file`) |
 | `commits[]` | the task's commits (shas); in a checkout, every file they change is in `files` (`unknown-commit`, `unrecorded-file`) |
 | `deviations[]` | `{q, kind, decision, answered_by?, files?}`: `q` the question id, `kind` a build-lane (or product) decision kind; an `ask: always` kind names the owner who answered (`answered_by`, `unasked-owner-decision`); an escalation kind is never a deviation (`escalation-not-deviation`) |
-| `read[]` | every file read, within the read scope (`borrowed-answer`) |
+| `read[]` | every file read, within the read scope (`borrowed-answer`, `read-outside-scope`: `prayog-skills/references/manifest-core.md` § Reads outside the scope) |
 | `sources[]` | `{artifact, repo, path, commit, status}` for each upstream read: `work-manifest`, `test-cases`, the `plan`, and each `contract` the wave needs, at the commit `prayog upstream build-task` prints; `status` is `signed`, `unsigned`, `stale`, `partial` or `missing` (`missing-source`, `bad-source`) |
 | `callouts[]` | what a source not `signed` means for this task (`uncalled-out`); `[]` when none |
 | `handoff` | `{stage: build-task, outcome}`; `pass` with `forge {title, head_ref, base_ref, body-from, includable}`; never `next` (`bad-handoff`) |
@@ -51,7 +51,8 @@ any) needs a test, and the files are not checked against a declaration.
   "flow": "feature",
   "branch": "initiative/INIT-XXX-001-TSK-W1-01",
   "base": "feature/INIT-XXX-001",
-  "cases": [{"case": "TCS-001", "test": "<where the repo keeps tests>/test_lookup_tcs_001.<ext>::<test name>"}],
+  "cases": [{"case": "TCS-001", "test": "<where the repo keeps tests>/test_lookup_tcs_001.<ext>::<test name>",
+             "fault": "removed the call that sends the list; the test failed"}],
   "files": ["<source file>", "<where the repo keeps tests>/test_lookup_tcs_001.<ext>"],
   "commits": ["<sha>"],
   "deviations": [],

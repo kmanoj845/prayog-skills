@@ -19,11 +19,19 @@ def prayog(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(ROOT / "bin" / "prayog"), *args], capture_output=True, text=True)
 
 
+def unfolded(w: Walk) -> None:
+    """The promoted PRD as it is before the fold."""
+    m = manifest(w.live)
+    m["handoff"] = {"stage": "write-prd", "outcome": "promoted"}
+    write_manifest(w.live, m)
+
+
 class NextFromTheStep(unittest.TestCase):
     def test_a_passing_step_ends_with_one_next_line_from_its_own_outcome(self):
         """The judge of the promoted PRD passed: its outcome leads to the fold — one line, nothing else."""
         with tempfile.TemporaryDirectory() as d:
             w = Walk(Path(d))
+            unfolded(w)
             w.commit("promoted")
             r = prayog("check", "run-readiness", ID, "--repo", str(w.meta))
             self.assertEqual(r.returncode, 0, r.stdout)
@@ -34,6 +42,24 @@ class NextFromTheStep(unittest.TestCase):
             self.assertEqual(lines[-1], nexts[0])
             for gone in ("Loop:", "Pending in", "Done in", "Next for", "Commit first:"):
                 self.assertNotIn(gone, r.stdout)
+
+    def test_a_folded_prd_judged_again_goes_on_to_the_pull_request(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Walk(Path(d))
+            w.commit("folded")
+            line = w.next_line("run-readiness")
+            self.assertTrue(line.startswith("Next: /commit-workspace in fx-meta → /open-pr → "), line)
+            self.assertNotIn("/write-prd", line)
+
+    def test_an_owners_answer_left_out_of_the_fold_goes_to_the_fold_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Walk(Path(d))
+            m = manifest(w.live)
+            m["decisions"] = [x for x in m["decisions"] if x.get("source_stage") != "readiness"]
+            write_manifest(w.live, m)
+            w.commit("an answer not folded")
+            line = pm.next_step("run-readiness", "pass", ID, path=w.report, at="promoted")[0]
+            self.assertIn(f"/write-prd {ID} fold", line)
 
     def test_uncommitted_papers_come_first_and_json_carries_the_same_lines(self):
         with tempfile.TemporaryDirectory() as d:

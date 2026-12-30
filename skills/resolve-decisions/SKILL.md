@@ -106,6 +106,8 @@ nothing the owner could have closed now.
    reading of the paper noticed that nobody was asked. It outlives the packet
    the gate drops. Anything the lanes after the gate would refuse is not a
    comment: ask it as one more entry.
+   Write it before you record the last review answer: from that answer on, `prayog ask record`
+   reports `review-unrecorded` while the paper does not hold the review.
 6. **Validate**: `prayog check resolve-decisions {id}` (`unreviewed-gap`,
    `bad-review-entry`, `review-unrecorded`, `resolve-before-promote`). Commit
    the packet and the paper. Stop (§ End of run).

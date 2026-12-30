@@ -52,7 +52,8 @@ JSON (schema_version 1):
   (references/next-step.md § End); `next` carries the same lines. A gate's check states its facts and
   drops — the gate is signed by its decider team approving the pull request's head after the drop (the --ref
   re-check at the drop's head names that head).
-  warnings: a rule newer than the artifact's stamp (stamp.since) — not a finding
+  warnings: not findings — a rule newer than the artifact's stamp (stamp.since), a read outside the scope that
+  the paper's reviewer answers (read-outside-scope), …
 
 When the item ticket carries the hold label (read through gh; contract
 `hold`), nothing is checked: it prints only `HELD  …` (JSON: verdict HELD,
@@ -140,6 +141,15 @@ def _parallel_over(node: str) -> set[str]:
     return out
 
 
+def lane_packet_art(node: str, iid: str, repo: Path) -> str | None:
+    """/resolve-decisions writes whichever lane's packet it is given: the contract's, in a repo that holds one
+    (the node's own handoff names the PM lane's). None for every other step or repo."""
+    if node == "resolve-decisions" and not pm.artifact_files("decision-packet", iid, repo) \
+            and pm.artifact_files("contract-decisions", iid, repo):
+        return "contract-decisions"
+    return None
+
+
 def handoff_path(node: str, iid: str, repo: Path,
                  at: dict | None = None) -> tuple[Path | None, list[str], str | None]:
     """The step's handoff artifact, (path, artifacts, problem): the live one over a candidate ({n}: the latest
@@ -148,11 +158,14 @@ def handoff_path(node: str, iid: str, repo: Path,
     fix; several of a sequential loop (waves) is the latest."""
     c = pm.contract()
     hf = c["nodes"][node].get("handoff_from")
+    hf = lane_packet_art(node, iid, repo) or hf
     arts = sorted(set(hf.values()) if isinstance(hf, dict) else {hf},
                   key=lambda a: "{n}" in str(c["artifacts"][a]["path"]))
     for art in arts:
         tpl = str(c["artifacts"][art]["path"])
         keys = [m.group(1) for m in pm.PLACEHOLDER.finditer(tpl) if f"--{m.group(1)}" in INSTANCE_FLAGS]
+        # the task the branch names is the one asked for, though it has no paper yet and others do
+        named_task = "task" in keys and pm.id_ok("TSK", _from_branch(repo, iid, "task") or "")
         found = pm.artifact_files(art, iid, repo)
         if "{n}" in tpl:  # a numbered paper is its own author's (candidate 2 is /write-prd-red's)
             found = [f for f in found if stamp_skill(repo / f) in (node, None)]
@@ -168,7 +181,7 @@ def handoff_path(node: str, iid: str, repo: Path,
                 rel = rel.replace("{" + k + "}", v)
             if rel in found:
                 return repo / rel, arts, None
-            if any(given.values()):  # asked for by name: that one or nothing
+            if any(given.values()) or named_task:  # asked for by name: that one or nothing
                 return None, arts, None
         if len(found) == 1 or (found and not set(keys) & _parallel_over(node)):
             return repo / found[-1], arts, None  # one, or the current one of a sequential loop (the latest)
@@ -214,7 +227,9 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
         return res | empty | {"verdict": "FAIL", "findings": [_finding(problem)]}
     if path is None:
         dropped = sorted({c["artifacts"][a].get("drop-at") for a in arts if c["artifacts"][a].get("drop-at")})
-        passed = _passed_since(node, iid, repo, at)
+        task = (at or {}).get("task") or _from_branch(repo, iid, "task")
+        task = task if task and pm.id_ok("TSK", task) else None
+        passed = None if _inputs_remain(node, arts, iid, repo) else _passed_since(node, iid, repo, at)
         if passed:  # the papers were dropped by a gate that passed — the step is done, not missing
             return res | empty | {"verdict": "N/A", "findings": [], "next": [
                 f"N/A: {node} for {iid} is done — its papers were dropped at the {passed} gate, which passed "
@@ -222,8 +237,11 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
         hint = (f" — if the {', '.join(dropped)} gate already dropped it (by design), check the step at a commit "
                 f"before the drop: --ref <sha>") if dropped else ""
         return res | empty | {"verdict": "FAIL", "findings": [_finding(
-            f"missing-artifact: no {' / '.join(arts)} for {iid} in {repo.name}{hint}")]}
+            f"missing-artifact: no {' / '.join(arts)} for {iid}{f' {task}' if task else ''} in "
+            f"{repo.name}{hint}")]}
     errs = _lint(mod, path, gate) + _wrong_repo(path, repo)
+    if gate is None:  # a gate refuses an open packet through its own review checks
+        errs += owner_unanswered(node, path)
     for art, spec in c["artifacts"].items():  # what this step copies in (the intake): there, unchanged, the record's
         if spec.get("copied_by") == node:
             errs += pm.rule(f"papers.{art}").copy_problems(repo, iid)
@@ -241,15 +259,19 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
                                 f"its stamp does not name them — add `contributors: [{who}]` (they never sign it)")
     integ = pm.integration_name(repo)
     kind_ = kind_ or kind or ""
-    if kind_ and integ and _branch(repo) == integ and art_name and \
-            (pm.contract()["artifacts"].get(art_name) or {}).get("lifecycle") == "walk-time":
+    # handoff_from by outcome (write-prd, write-solution) names several artifacts: the paper is the one at its path
+    paper = pm.artifact_at(path) if isinstance(art_name, dict) else art_name
+    if kind_ and integ and _branch(repo) == integ and paper and \
+            (pm.contract()["artifacts"].get(paper) or {}).get("lifecycle") == "walk-time":
         work = str(pm.contract()["branches"]["work"]).format(kind=kind_, id=iid)
         pm._WARNINGS.append(f"on-integration: {path.relative_to(repo).as_posix()} is on the integration branch "
                             f"{integ}; walk papers live on the work branch {work} and reach {integ} through a gate — "
                             f"git switch -c {work} (or git switch {work}) before you commit")
-    if pm.uncommitted(path):  # a step is done when its papers are committed; the check passes, the walk waits
-        pm._WARNINGS.append(f"uncommitted: {path.relative_to(repo).as_posix()} has changes not committed — commit "
-                            f"the papers; until then the step is not done")
+    # a step is done when its papers are committed, every one it wrote; the check passes, the walk waits
+    here = [path.relative_to(repo).as_posix()] if pm.uncommitted(path) else []
+    for rel in dict.fromkeys([*here, *uncommitted_papers(node, iid, repo)]):
+        pm._WARNINGS.append(f"uncommitted: {rel} has changes not committed — commit the papers; until then the step "
+                            f"is not done")
     m = pm.manifest(path.read_text(encoding="utf-8"))[0] or {}
     outcome = (m.get("handoff") or {}).get("outcome")
     lines = mod.after_pass(path) if not errs and hasattr(mod, "after_pass") else []
@@ -273,15 +295,44 @@ def check_step(node: str, iid: str, repo: Path, gate: str | None = None, at: dic
                           if art else None, "next": said, "forge_refs": fr}
 
 
-def commit_first(node: str, iid: str, repo: Path) -> list[str]:
-    """`Commit first:` the step's papers git has not committed (its produces and handoff artifacts), or nothing."""
+def owner_unanswered(node: str, path: Path) -> list[str]:
+    """The owner's step (its handoff is a gate's packet) is not done while an entry of the current cycle has
+    neither an answer nor a send-back."""
+    if pm.contract()["nodes"][node].get("handoff_from") not in pm.packet_artifacts().values():
+        return []
+    text = path.read_text(encoding="utf-8")
+    cur = pm.packet_current(pm.question_blocks(text), pm.packet_cycle(pm.packet_header(text)))
+    waiting = [b["id"] for b in cur if pm.blank(b["fields"].get("answer")) and pm.blank(b["fields"].get("send-back"))]
+    if not waiting:
+        return []
+    return [f"owner-unanswered: {', '.join(waiting)} in {path.name} still await the owner — {node} is done when "
+            f"every entry has the owner's answer or a send-back"]
+
+
+def uncommitted_papers(node: str, iid: str, repo: Path) -> list[str]:
+    """The step's papers git has not committed (its produces and handoff artifacts)."""
     c = pm.contract()
     n = c["nodes"].get(node) or {}
-    hf = n.get("handoff_from")
+    hf = lane_packet_art(node, iid, repo) or n.get("handoff_from")
     arts = [a for a in dict.fromkeys([*(n.get("produces") or []), *(hf.values() if isinstance(hf, dict) else [hf])])
             if a in c["artifacts"]]
-    papers = [rel for a in arts for rel in pm.artifact_files(a, iid, repo) if pm.uncommitted(repo / rel)]
-    return [f"Commit first: {', '.join(dict.fromkeys(papers))} (/commit-workspace)"] if papers else []
+    return list(dict.fromkeys(rel for a in arts for rel in pm.artifact_files(a, iid, repo)
+                              if pm.uncommitted(repo / rel)))
+
+
+def commit_first(node: str, iid: str, repo: Path) -> list[str]:
+    """`Commit first:` the step's uncommitted papers, or nothing."""
+    papers = uncommitted_papers(node, iid, repo)
+    return [f"Commit first: {', '.join(papers)} (/commit-workspace)"] if papers else []
+
+
+def _inputs_remain(node: str, arts: list[str], iid: str, repo: Path) -> bool:
+    """Whether a paper the step reads, dropped by the same gate as its own, is still here: then the gate has not
+    dropped them, and the step's paper was never written."""
+    c = pm.contract()["artifacts"]
+    drops = {c[a].get("drop-at") for a in arts if c[a].get("drop-at")}
+    return any(c[x["artifact"]].get("drop-at") in drops and pm.artifact_files(x["artifact"], iid, repo)
+               for x in pm.contract()["nodes"][node].get("consumes") or [] if x["artifact"] in c)
 
 
 def _passed_since(node: str, iid: str, repo: Path, at: dict | None) -> str | None:
@@ -567,6 +618,32 @@ def _relative(text: str, repo: Path) -> str:
     return text
 
 
+# a home directory holds the user's name: /home/<name>/, /Users/<name>/, C:\Users\<name>\ (never part of a URL)
+HOME_PATH = re.compile(r"(?<![\w.~-])(?:/home/|/Users/|[A-Za-z]:\\{1,2}Users\\{1,2})[\w.-]+(?=[/\\])")
+
+
+def home_path_warnings(repo: Path) -> None:
+    """Warn about each paper or record about to be committed (new or changed under docs/ or contracts/) that holds
+    an absolute home-directory path: it would publish the user's name. The warning never repeats the path."""
+    import subprocess
+    r = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "-z", "--untracked-files=all", "--",
+                        "docs", "contracts"], capture_output=True, text=True)
+    top = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True).stdout.strip()
+    if r.returncode or not top:
+        return
+    for entry in r.stdout.split("\0"):
+        p = Path(top) / entry[3:]
+        if len(entry) < 4 or p.suffix not in (".md", ".yaml", ".yml", ".json") or not p.is_file():
+            continue
+        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        at = [str(i) for i, line in enumerate(lines, 1) if HOME_PATH.search(line)]
+        if at:
+            pm._WARNINGS.append(f"home-path: {p} holds an absolute home-directory path (line {', '.join(at)}) — "
+                                f"write it from the repo's root or from `~` before you commit: it publishes the "
+                                f"user's name")
+
+
 def check(node: str, iid: str, repo: Path, kind: str | None = None, at: dict | None = None,
           record: bool = False) -> dict:
     repo = repo.resolve()
@@ -582,6 +659,7 @@ def check(node: str, iid: str, repo: Path, kind: str | None = None, at: dict | N
         r = check_step(node, iid, repo, at=at, kind=kind) | {"record": None}
     else:
         raise KeyError(node)
+    home_path_warnings(repo)
     r["findings"] = [f | {"message": _relative(f["message"], repo)} for f in r["findings"]]
     r["drop"] = [_relative(str(d), repo) for d in r["drop"]]
     r["accepted_risks"] = [_relative(x, repo) for x in r["accepted_risks"]]

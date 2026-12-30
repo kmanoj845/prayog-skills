@@ -86,6 +86,12 @@ Follow these steps in order. They are not advice.
    under the PRD and contracts, a run-time difference, needed by later
    initiatives, one concern not already recorded); say which parts it
    passes. Options that break the PRD or a contract are not options.
+   Draft `spec.md` now, before the first question: its `## manifest` with the
+   inventory's `decisions` (`id`, `kind`, `decision`) and the `assumptions`
+   register holding every `ASM-nn` an `[assumed]` fact names. A question's
+   target and its assumed facts are read from the item's papers, so
+   `prayog ask` refuses one the draft does not hold yet (`bad-target`,
+   `unregistered-assumed`). Step 11 completes the same file.
 5. **Ask** (`prayog-skills/references/question-message.md` § Asking, § Targets): one question per turn, Q1 first.
 6. **On each answer**, record it: pipe the question's body with a meta block (the answer, `raiser`,
    `blocks`, `round`; `applies-to: 1`, the default: one document; and, for
@@ -117,20 +123,46 @@ Follow these steps in order. They are not advice.
    does on each answer.
 9. **Acceptance tests.** At least one `ACT-nn` per in-scope REQ: given /
    when / then and the proof kind.
-10. **Waves and tasks.** Self-contained tasks: each names the files it
-   touches, the context a builder loads (and only that), its dependencies,
-   observable exit criteria and a proof command.
+10. **Waves and tasks.** Size each task as § Task size says. Self-contained
+   tasks: each names the files it touches, the context a builder loads (and
+   only that), its dependencies, observable exit criteria and a proof command.
 11. **Write** `spec.md` with its `## manifest`, `manifest.yaml` (JSON form),
    the ADR files and, for a kind that carries one, the migration plan
    ([references/spec-schema.md](references/spec-schema.md)). Publish your best-effort `estimate` (this repo's work, in `manifest.yaml`) as `prayog-skills/references/manifest-core.md` § Shared fields defines it; leave it out when you cannot size it.
    `round` is 1 on the first draft; revising after `/review-spec` findings
-   bumps it (`prayog-skills/references/escalation.md`).
+   bumps it (`prayog-skills/references/escalation.md`). When the spec's `review` holds an entry
+   `from: review change-request <ref>` (a change the owner asked for), apply it, keep the `review` record and add
+   its question id to the manifest's `folded` list (`"folded": ["Q9"]`); the spec gate refuses until then
+   (`comment-unfolded`).
 12. **Validate.** Run `python3 prayog-skills/bin/prayog check write-spec {id}` (it checks every ADR too)
    and fix every finding. Then stop and end the run (§ End of run).
 
 If a decision would change what a user sees, stop: it is a product item
 the grounding missed. It goes back to the grounding, which routes it to the
 PRD; do not decide it here.
+
+### Task size
+
+A task is one behaviour that a user or calling system can observe, in one repo,
+delivered in one pull request. It includes its code, tests, documents, settings
+and any setup it needs.
+
+Never a task on its own: setup, tests, documents, user-interface checks, or a single
+layer (a table, a route or a screen).
+
+Start with one task per behaviour per repo. Split only if:
+
+- the code is in a different repo;
+- the change is sensitive (sign-in, access, money, personal data, or it changes
+  data already stored);
+- it is too big to review (over about 800 lines of product code, not counting
+  tests or generated files); or
+- other work cannot start until it is merged, and a signed contract does not
+  remove the wait.
+
+Each split names which of these justifies it (in the spec's `waves` section),
+leaves each part working and testable on its own, and still cuts by behaviour,
+never by layer.
 
 ### Read scope
 
@@ -143,7 +175,8 @@ for that contract's interface (declare it as `../<provider>/docs/spec/{id}/spec.
 from a clone, or `<owner>/<provider>:docs/spec/{id}/spec.md` through the
 forge). Never other initiatives' specs,
 chat or agent transcripts, or the skills repo's `tests/`
-(`borrowed-answer`). Run the validators; do not read their source. Declare
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Run the validators; do not read their source. Declare
 every file read in the manifest `read` list.
 
 ### Question message

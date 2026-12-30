@@ -47,6 +47,18 @@ def run(*args: str, text: str) -> subprocess.CompletedProcess:
 
 
 class AskTest(unittest.TestCase):
+    def test_record_shows_which_option_it_took(self) -> None:
+        for answer, said in (("A - but only for one app", "taken as option A"),
+                             ("**B:** later", "taken as option B"),
+                             ("A, but not yet", "taken as your own words"),
+                             ("A new app is better", "taken as your own words")):
+            with self.subTest(answer=answer), tempfile.TemporaryDirectory() as d:
+                log = Path(d) / "q" / "questions.md"
+                log.parent.mkdir()
+                log.write_text("---\nlane: pm\n---\n\n# Questions\n\n", encoding="utf-8")
+                r = run("record", str(log), text=BODY + META.format(answer=answer))
+                self.assertIn(said, r.stdout, r.stdout + r.stderr)
+
     def test_record_refuses_a_short_body(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "q" / "questions.md"
@@ -228,6 +240,191 @@ class AskTest(unittest.TestCase):
                 "## Q1 — How the save skips sign-in · round 1, 1 of 2", "## Q1"),
                            encoding="utf-8")
             self.assertTrue(any(e.startswith("bad-numbering") for e in questions_lint.lint(log)))
+
+
+class EarlierRound(unittest.TestCase):
+    """An entry already in the log is answered or amended where it stands, though later rounds follow it."""
+
+    second = BODY.replace("## Q1 — How the save skips sign-in · round 1, 1 of 2", "## Q2 — Second · round 2, 1 of 1"
+                          ).replace("How should the service accept a save with no account?", "Which deploy?")
+    later = META.replace("round: 1", "round: 2")
+    unanswered = META.replace("answer: {answer}\n", "")
+
+    def log_with(self, d: str, first: str, *args: str) -> Path:
+        log = Path(d) / "INIT-X-001" / "questions.md"
+        log.parent.mkdir()
+        r = run("record", str(log), *args, text=BODY + first)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        r = run("record", str(log), "--open", text=self.second + self.later.replace("answer: {answer}\n", ""))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        return log
+
+    def test_an_open_entry_of_an_earlier_round_is_answered_in_place(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log_with(d, self.unanswered, "--open")
+            r = run("record", str(log), text=BODY + META.format(answer="A — one app"))
+            self.assertIn("PASS  answered open Q1", r.stdout)
+            text = log.read_text(encoding="utf-8")
+            self.assertLess(text.index("- answer: A — one app"), text.index("## Q2"))
+
+    def test_an_entry_of_an_earlier_round_is_amended_in_place(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log_with(d, META.format(answer="A"))
+            r = run("amend", str(log), "Q1", text=BODY + META.format(answer="A, and roll out on the stub"))
+            self.assertIn("PASS  amended Q1", r.stdout)
+            self.assertIn("roll out on the stub", log.read_text(encoding="utf-8"))
+
+    def test_an_amend_cannot_move_an_entry_out_of_order(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log_with(d, META.format(answer="A"))
+            before = log.read_text(encoding="utf-8")
+            r = run("amend", str(log), "Q1", text=BODY + META.format(answer="A").replace("round: 1", "round: 3"))
+            self.assertIn("bad-numbering: round 3", r.stdout)
+            self.assertEqual(log.read_text(encoding="utf-8"), before)
+
+    def test_an_owners_answer_of_an_earlier_round_is_amended_only_as_the_owners(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            own = META.replace("answer: {answer}", "answer: {answer}\nanswered-by: owner")
+            log = self.log_with(d, own.format(answer="A"))
+            for meta in (META.format(answer="B"),
+                         META.format(answer="B").replace("answer: B", "answer: B\nanswered-by: acting")):
+                r = run("amend", str(log), "Q1", text=BODY + meta)
+                self.assertIn("not-owner-answer", r.stdout)
+            self.assertIn("not-owner-answer", run("amend", str(log), "Q1", "--open", text=BODY + self.unanswered).stdout)
+            self.assertIn("- answer: A\n- answered-by: owner", log.read_text(encoding="utf-8"))
+            self.assertEqual(run("amend", str(log), "Q1", text=BODY + own.format(answer="B")).returncode, 0)
+
+    def test_an_owners_answer_of_the_latest_round_is_replaced_only_by_the_owners(self) -> None:
+        own = META.replace("answer: {answer}", "answer: {answer}\nanswered-by: owner")
+        acting = META.replace("answer: {answer}", "answer: {answer}\nanswered-by: acting")
+        for first in (own, META):   # an answer naming nobody is read as the owner's (pm.lane_answers)
+            with tempfile.TemporaryDirectory() as d:
+                log = Path(d) / "INIT-X-001" / "questions.md"
+                log.parent.mkdir()
+                self.assertEqual(run("record", str(log), text=BODY + first.format(answer="A")).returncode, 0)
+                before = log.read_text(encoding="utf-8")
+                r = run("amend", str(log), "Q1", text=BODY + acting.format(answer="B"))
+                self.assertIn("not-owner-answer", r.stdout)
+                for meta in (self.unanswered, own.replace("answer: {answer}\n", "")):
+                    self.assertIn("not-owner-answer", run("amend", str(log), "Q1", "--open", text=BODY + meta).stdout)
+                self.assertEqual(log.read_text(encoding="utf-8"), before)
+                r = run("amend", str(log), "Q1", text=BODY + own.format(answer="B"))
+                self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_an_acting_answer_is_replaced_by_anyone(self) -> None:
+        acting = META.replace("answer: {answer}", "answer: {answer}\nanswered-by: acting")
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "INIT-X-001" / "questions.md"
+            log.parent.mkdir()
+            self.assertEqual(run("record", str(log), text=BODY + acting.format(answer="A")).returncode, 0)
+            r = run("amend", str(log), "Q1", text=BODY + acting.format(answer="B"))
+            self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_new_targets_of_an_earlier_round_are_still_checked(self) -> None:
+        """An answered earlier-round entry is history to the lint; targets the amend changes are checked here."""
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "docs" / "spec" / "INIT-X-001" / "questions.md"
+            spec = log.parent / "spec.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text('## manifest\n\n```json\n{"decisions": [{"id": "SDC-01"}], '
+                            '"assumptions": [{"id": "ASM-01"}]}\n```\n', encoding="utf-8")
+            text = BODY.replace("**Decision:** scope", "**Decision:** interface")
+            later = self.second.replace("**Decision:** scope", "**Decision:** interface")
+            log.write_text("---\nlane: spec\n---\n\n# Questions\n\n", encoding="utf-8")
+            meta = META.replace("targets: R18", "targets: SDC-01")
+            self.assertEqual(run("record", str(log), text=text + meta.format(answer="A")).returncode, 0)
+            self.assertEqual(run("record", str(log), "--open", text=later + meta.replace(
+                "round: 1", "round: 2").replace("answer: {answer}\n", "")).returncode, 0)
+            r = run("amend", str(log), "Q1", text=text + meta.replace("SDC-01", "SDC-99").format(answer="A"))
+            self.assertIn("bad-target: Q1 targets SDC-99", r.stdout)
+
+
+class CheckAgreesWithRecord(unittest.TestCase):
+    """`ask check` refuses, before the question is asked, what `ask record` would refuse of its body."""
+
+    body = BODY.replace("**Decision:** scope", "**Decision:** interface").replace(
+        "round 1, 1 of 2", "round 1, 1 of 2   (targets: SDC-01)")
+
+    def spec_log(self, d: str) -> Path:
+        log = Path(d) / "docs" / "spec" / "INIT-X-001" / "questions.md"
+        log.parent.mkdir(parents=True)
+        (log.parent / "spec.md").write_text('## manifest\n\n```json\n{"decisions": [{"id": "SDC-01"}], '
+                                            '"assumptions": [{"id": "ASM-01"}]}\n```\n', encoding="utf-8")
+        return log
+
+    def check(self, body: str, code: str | None) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.spec_log(d)
+            r = run("check", str(log), text=body)
+            if code:
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(code, r.stdout)
+            else:
+                self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertFalse(log.exists())
+
+    def test_a_complete_question_passes(self) -> None:
+        self.check(self.body, None)
+
+    def test_no_target(self) -> None:
+        self.check(self.body.replace("   (targets: SDC-01)", ""), "untargeted: Q1")
+
+    def test_a_target_the_papers_do_not_define(self) -> None:
+        self.check(self.body.replace("SDC-01", "SDC-99"), "bad-target: Q1 targets SDC-99")
+
+    def test_an_assumption_not_in_the_register(self) -> None:
+        self.check(self.body.replace("ASM-01", "ASM-07"), "unregistered-assumed: Q1")
+
+    def test_a_kind_the_logs_lane_does_not_ask(self) -> None:
+        self.check(self.body.replace("** interface", "** contract-scope"), "bad-kind")
+
+
+class LaneKinds(unittest.TestCase):
+    """The question a skill says to record, where it says to record it, is recorded."""
+
+    def log(self, d: str, rel: str, lane: str) -> Path:
+        log = Path(d) / "docs" / "spec" / "INIT-X-001" / rel
+        log.parent.mkdir(parents=True)
+        log.write_text(f"---\nlane: {lane}\n---\n\n# Questions\n\n", encoding="utf-8")
+        spec = Path(d) / "docs" / "spec" / "INIT-X-001"
+        (spec / "spec.md").write_text('## manifest\n\n```json\n{"decisions": [{"id": "SDC-01"}], '
+                                      '"assumptions": [{"id": "ASM-01"}]}\n```\n', encoding="utf-8")
+        (spec / "manifest.yaml").write_text('{"tasks": [{"id": "TSK-W1-01"}, {"id": "TSK-W1-02"}]}', encoding="utf-8")
+        return log
+
+    def asked(self, kind: str, target: str) -> str:
+        return BODY.replace("**Decision:** scope", f"**Decision:** {kind}").replace(
+            "round 1, 1 of 2", f"round 1, 1 of 2   (targets: {target})")
+
+    meta = META.replace("targets: R18\n", "")
+
+    def test_a_task_scope_question_targets_its_own_task(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log(d, "tasks/TSK-W1-02.md", "build")
+            body = self.asked("task-scope", "TSK-W1-02")
+            r = run("check", str(log), text=body)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            r = run("record", str(log), text=body + self.meta.format(answer="A"))
+            self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_only_a_task_scope_question_and_only_its_own_task(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log(d, "tasks/TSK-W1-02.md", "build")
+            for kind, target in (("task-scope", "TSK-W1-01"), ("test-evidence", "TSK-W1-02")):
+                r = run("check", str(log), text=self.asked(kind, target))
+                self.assertIn(f"bad-target: Q1 targets {target}", r.stdout)
+
+    def test_a_spec_change_is_recorded_in_the_spec_lanes_log_as_its_owners(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.log(d, "questions.md", "spec")
+            body = self.asked("spec-change", "SDC-01")
+            r = run("check", str(log), text=body)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            acting = self.meta.replace("answer: {answer}", "answer: {answer}\nanswered-by: acting")
+            self.assertIn("policy-answered-escalation", run("record", str(log), text=body + acting.format(answer="A")).stdout)
+            r = run("record", str(log), text=body + acting.replace("acting", "owner").format(answer="A"))
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("bad-kind", run("check", str(log), text=self.asked("blocked", "SDC-01")).stdout)
 
 
 class RoundNumbering(unittest.TestCase):

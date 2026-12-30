@@ -12,7 +12,8 @@ reasons, no view of the work:
 `Run /<skill> <args> in the repo at <path>. Read only the files your read scope allows; you have no other context.`
 
 `/<skill> <args>` is the run's own invocation as its skill names it (for
-example `/review-solution INIT-XXX-001`, `/write-solution-red INIT-XXX-001`). `<path>` is the repo's absolute path,
+example `/review-solution INIT-XXX-001`, `/write-solution-red INIT-XXX-001`). `<path>` is the repo's absolute path, written from `~`
+when it is under the home directory (the record keeps the brief, and a home directory holds the user's name),
 so a sub-agent that does not start in the repo finds it; it is the brief's only
 variable part, and it may be left out with its words (`in the repo at`).
 Otherwise end the run with that invocation as the next step, in a new chat.

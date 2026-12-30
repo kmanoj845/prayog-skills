@@ -19,7 +19,9 @@ Findings:
   bad-task            the task id is malformed or differs from the file name
   unknown-task        the task is not in the work-manifest
   out-of-scope-file   a file outside the task's declared files (its case tests
-                      are in scope; a task-scope deviation may add files)
+                      are in scope; a task-scope deviation may add files);
+                      or a `*` entry that does not name exactly one file the
+                      task created (_generated)
   bad-case            a case the task does not cover
   untested-case       a case the task covers has no test in the record
   missing-case-test   the test file is not there (wherever the team keeps its
@@ -44,7 +46,8 @@ Findings:
   wrong-flow          the record's flow is not the kind flow's
   bad-branch / bad-base     the task branch or its base is not the contract's
   bad-handoff / bad-forge   handoff does not match the workflow / forge baton
-  borrowed-answer     a declared read outside the task's read scope (the scope
+  borrowed-answer     a forbidden kind of read outside the task's read scope (others
+                      warn: read-outside-scope; the scope
                       includes the files earlier tasks create: an earlier wave,
                       or a transitive depends_on)
   missing-source      a contract the task's wave needs is not in the record's
@@ -123,11 +126,27 @@ def task_spec(repo: Path, iid: str, task: str) -> dict | None:
     return next((t for t in work_tasks(repo, iid) if t.get("id") == task), None)
 
 
-def task_cases(repo: Path, iid: str, task: str) -> list[str]:
-    """The test cases (write-tests) that cover this task."""
+def _cases(repo: Path, iid: str, task: str) -> list[dict]:
     tc = repo / "docs" / "spec" / iid / "test-cases.md"
     m = pm.manifest(tc.read_text(encoding="utf-8"))[0] or {} if tc.is_file() else {}
-    return [c["id"] for c in m.get("cases") or [] if isinstance(c, dict) and task in (c.get("covers") or [])]
+    return [c for c in m.get("cases") or [] if isinstance(c, dict) and task in (c.get("covers") or [])]
+
+
+def task_cases(repo: Path, iid: str, task: str) -> list[str]:
+    """The test cases (write-tests) that cover this task."""
+    return [c["id"] for c in _cases(repo, iid, task)]
+
+
+def case_tests(m: dict) -> set[str]:
+    """The test files a task record's cases name."""
+    return {str(c.get("test") or "").split("::", 1)[0] for c in m.get("cases") or [] if isinstance(c, dict)}
+
+
+def taken_by(pattern: str, files: list, named: set[str], tests: set[str]) -> list[str]:
+    """The record's files a `*` entry stands for: those it matches that nothing names, the task's own case tests
+    aside unless one of them is all it matches (the generated file is itself a test)."""
+    got = sorted({str(f) for f in files if str(f) not in named and pm.wildcard_matches(pattern, str(f))})
+    return [f for f in got if f not in tests] or got
 
 
 def earlier_creates(repo: Path, iid: str, task: str) -> list[str]:
@@ -145,8 +164,24 @@ def earlier_creates(repo: Path, iid: str, task: str) -> list[str]:
             before.add(d)
             todo += tasks[d].get("depends_on") or []
     before.discard(task)
-    return sorted({str(f.get("path")) for tid in before for f in tasks[tid].get("files") or []
-                   if isinstance(f, dict) and f.get("action") == "create" and f.get("path")})
+    out: set[str] = set()
+    for tid in before:
+        for f in tasks[tid].get("files") or []:
+            if not (isinstance(f, dict) and f.get("action") == "create" and f.get("path")):
+                continue
+            path = str(f["path"])
+            if "*" not in path:
+                out.add(path)
+                continue
+            # a generated name: the one file that task's record lists for it, never the pattern (a read pattern
+            # would take in every folder under it)
+            record = repo / "docs" / "spec" / iid / "tasks" / f"{tid}.md"
+            m = pm.manifest(record.read_text(encoding="utf-8"))[0] if record.is_file() else None
+            named = {str((x or {}).get("path")) for x in tasks[tid].get("files") or []}
+            got = taken_by(path, (m or {}).get("files") or [], named, case_tests(m or {}))
+            if not pm.wildcard_problem(path, "create") and len(got) == 1:
+                out.add(got[0])
+    return sorted(out)
 
 
 def wave_needs(repo: Path, iid: str, task: str) -> list[str]:
@@ -233,6 +268,55 @@ def _own_checkout(repo: Path) -> bool:
     return bool(top) and Path(top).resolve() == repo.resolve()
 
 
+def _not_new(repo: Path, iid: str, f: str, commits: list) -> str:
+    """'' when the task created `f`: committed, by the record's own commits, and not on the item's feature branch or
+    the integration branch where this branch left them. What cannot be told from git is not taken as new."""
+    if not _own_checkout(repo):
+        return "this is no checkout, so it cannot be shown to be new"
+    if (repo / f).is_symlink() or not (repo / f).is_file() or _git(repo, "cat-file", "-e", f"HEAD:{f}").returncode:
+        return "it is not a committed file"
+    added = _git(repo, "log", "--full-history", "--no-renames", "--diff-filter=A", "--format=%H", "HEAD", "--",
+                 f":(literal){f}").stdout.split()
+    shas = [str(c) for c in commits if SHA.match(str(c))]
+    if not added or not all(any(a.startswith(c) for c in shas) for a in added):
+        return "a commit that added it is not in the record's commits"
+    refs = [r for r in (f"origin/{base(iid)}", base(iid))
+            if not _git(repo, "rev-parse", "--verify", "-q", f"{r}^{{commit}}").returncode]
+    if not refs:
+        return f"there is no {base(iid)} to show it is new against"
+    try:
+        refs.append(pm.integration_ref(repo))
+    except pm.IntegrationError:
+        pass
+    for ref in refs:
+        fork = _git(repo, "merge-base", "HEAD", ref).stdout.strip()
+        if not fork or not _git(repo, "cat-file", "-e", f"{fork}:{f}").returncode:
+            return f"it was already on {ref}"
+    return ""
+
+
+def _generated(repo: Path, iid: str, task: str, spec: dict, files: list[str], named: set[str],
+               commits: list, tests: set[str]) -> tuple[list[str], set[str]]:
+    """(refusals, files) for the task's `*` entries: each names exactly one file of the record, one this task made.
+    A file the task declares or a deviation adds by name is not what a `*` stands for."""
+    errs, out = [], set()
+    for entry in spec.get("files") or []:
+        path, action = str((entry or {}).get("path")), str((entry or {}).get("action"))
+        if "*" not in path:
+            continue
+        why = pm.wildcard_problem(path, action)
+        if not why:
+            got = taken_by(path, files, named, tests)
+            why = f"it matches {len(got)} of the record's files ({', '.join(got) or 'none'}), not exactly one" \
+                if len(got) != 1 else _not_new(repo, iid, got[0], commits)
+            if not why:
+                out.add(got[0])
+                continue
+            why = f"{', '.join(got)}: {why}" if len(got) == 1 else why
+        errs.append(f"out-of-scope-file: {task}'s {path} takes no file — {why}")
+    return errs, out
+
+
 def _deviations(m: dict) -> tuple[list[str], set[str]]:
     errs, extra = [], set()
     for d in m.get("deviations") if isinstance(m.get("deviations"), list) else []:
@@ -281,10 +365,16 @@ def lint(path: Path) -> list[str]:
     if not files:
         errs.append("bad-manifest: files lists every file the task touched")
     declared = {str((f or {}).get("path")) for f in spec.get("files") or [] if isinstance(f, dict)}
-    case_tests = {str(c.get("test") or "").split("::", 1)[0] for c in m.get("cases") or [] if isinstance(c, dict)}
+    entries = ", ".join(sorted(declared))
+    declared = {p for p in declared if "*" not in p}
+    tests = case_tests(m)
+    made_errs, made = _generated(repo, iid, task, spec, files, declared | extra,
+                                 m.get("commits") if isinstance(m.get("commits"), list) else [], tests)
+    errs += made_errs
+    declared |= made
     for f in files:
-        if f not in declared | extra | case_tests:
-            errs.append(f"out-of-scope-file: {f} is not in {task}'s files ({', '.join(sorted(declared))}); "
+        if f not in declared | extra | tests:
+            errs.append(f"out-of-scope-file: {f} is not in {task}'s files ({entries}); "
                         f"ask a task-scope question, or re-open the spec for a bigger change")
 
     need = task_cases(repo, iid, task)
@@ -321,6 +411,12 @@ def lint(path: Path) -> list[str]:
             errs.append(f"unnamed-case-test: {tfile} does not name {case}; name the test with its case id")
         if tfile not in files and not tfile.startswith("../"):
             errs.append(f"unrecorded-file: {tfile} (the test for {case}) is not in files")
+
+    shown = {c.get("case") for c in m.get("cases") or [] if isinstance(c, dict) and not pm.blank(c.get("fault"))}
+    for c in _cases(repo, iid, task):   # a warning: records and cases written before the field stay valid
+        if not pm.blank(c.get("fault")) and c.get("id") not in shown:
+            pm._WARNINGS.append(f"no-fault-shown: {c.get('id')} names the fault {c['fault']!r} and the record does "
+                                f"not say the test was seen failing with it (cases[].fault)")
 
     commits = m.get("commits") if isinstance(m.get("commits"), list) else []
     read = {str(s.get("path")) for s in m.get("sources") or [] if isinstance(s, dict) and s.get("artifact") == "contract"
@@ -369,7 +465,7 @@ def lint(path: Path) -> list[str]:
     ctx = spec.get("context") or {}
     scope += [str(p) for k in ("code-paths", "adrs") for p in ctx.get(k) or []]
     scope += earlier_creates(repo, iid, task)
-    errs += pm.read_scope(m.get("read"), scope, iid, SKILL)
+    errs += pm.read_scope(m.get("read"), scope, iid, SKILL, at=path)
     return list(dict.fromkeys(errs))
 
 

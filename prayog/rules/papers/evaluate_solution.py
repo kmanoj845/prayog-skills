@@ -113,7 +113,7 @@ def lint(path: Path) -> list[str]:
             errs.append(f"bad-manifest: promote_decision is {{q, chosen_n: one of {on_disk}, why: the tech lead's "
                         f"words}}")
     errs += pm.check_handoff(m, SKILL, want)
-    errs += pm.design_reads(m, item, SKILL)
+    errs += pm.design_reads(m, item, SKILL, at=path)
     return list(dict.fromkeys(errs))
 
 

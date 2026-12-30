@@ -23,11 +23,12 @@ with no local counterpart is a justified no-op.
 
 | A ticket's number by its key (`item:`, `repo:`, `wave:`, `task:` lines; a key is `prayog board-plan`'s) | `gh search issues "prayog-board: <key>" --owner <owner> --include-prs=false --json number,body,repository` (the issue whose body has the whole marker `<!-- prayog-board: <key> -->`) |
 
-## The one forge write outside the forge skills
+## The forge writes outside the forge skills
 
 | Operation | GitHub (`gh`) | No forge |
 |---|---|---|
 | Cut a task branch linked to its task ticket (once `feature/<id>` is on the remote) | `gh issue develop <n> -R <owner>/<repo> --base feature/<id> --name <kind>/<id>-<task> --checkout` | `git switch -c <kind>/<id>-<task> feature/<id>` |
+| Add a label to a pull request (`task/verified`), where `gh pr edit --add-label` fails on an API GitHub has dropped | `gh api -X POST repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=<label>'` | none |
 
 With a clone beside the repo, the same reads are local: `git -C <clone> log -1
 --format=%H origin/<branch> -- <path>` after `git -C <clone> fetch`.

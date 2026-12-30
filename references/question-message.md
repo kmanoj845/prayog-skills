@@ -29,7 +29,9 @@ only decisions, and facts you cannot check from here, go to a person.
    lint, read or write (`tool-in-question-turn`). Models put the body into
    the command instead of the chat when a tool call comes first.
 4. **End the turn.**
-5. **On each answer:** recap it in one sentence; where the skill keeps a
+5. **On each answer:** recap it in one sentence (with a questions log, also say
+   which option `prayog ask record` took it as, from the line it prints, so the
+   person can correct it); where the skill keeps a
    questions log, pipe the question's body with a meta block (the answer and
    the fields) to `prayog ask record LOG` (`prayog-skills/references/next-step.md`
    § Scripts) — it
@@ -59,7 +61,10 @@ only decisions, and facts you cannot check from here, go to a person.
    nothing: on any finding the log is unchanged — fix and run again, never
    edit the log by hand. Before asking, `prayog ask check LOG < body.md`
    runs the same body checks and writes nothing; to correct a recorded
-   question, `prayog ask amend LOG Q<n>` replaces it in place.
+   question, `prayog ask amend LOG Q<n>` replaces it in place. With a LOG,
+   `check` also reads the item's papers: the heading carries the question's
+   `(targets: …)` (`untargeted`, `bad-target`), and each `[assumed: ASM-nn]`
+   is already in the register (`unregistered-assumed`).
 **A governed session** (`prayog session` says `governed`; nobody reads the
 chat): pipe each question's full body, with its meta block and no answer, to
 `prayog ask record LOG --open`, then end the run as a pause — not a stop. The
@@ -150,7 +155,10 @@ never a way to ask.
 to round (round 2 starts after the last id of round 1). `round {r}` is the
 round the question is asked in — the report's current round; `prayog ask record`
 refuses a round below one already in the log: rounds only go up, and a
-round's questions sit together. `{i} of {k}` counts within that round: `i` is
+round's questions sit together. That is about new questions: an entry already in
+the log is answered or amended where it stands, though later rounds follow it
+(in any round, an owner's answer is replaced only with `answered-by: owner`,
+and is never reopened). `{i} of {k}` counts within that round: `i` is
 1, 2, … for its questions in order, and `k` is how many the round has once its
 list is set (raise it, and say so, if a question appears mid-round; it never
 shrinks). Round 2 with three questions after one in round 1 reads
@@ -252,7 +260,8 @@ in its words but not in `targets:` is not asked, and an answer settles only
 its targets — mentioned is not settled. An assumption question that closes
 several assumptions targets each, and records each one's close (`item-closes`).
 A packet entry keeps its question's targets; a review entry is targeted by its
-`from`; an intake question (`triage`) makes the item and has none.
+`from`; an intake question (`triage`) makes the item and has none; a `task-scope` question in a task record that
+clears no other named unknown targets its own task (`targets: TSK-W1-02`).
 
 ## Context gaps
 
@@ -293,6 +302,17 @@ answers a `blocks: true` question or an `ask: always` decision
 that says it answers for the owner — a line `Answered by: acting` (an agent
 or a colleague standing in) or `Answered by: policy` — is recorded as that.
 Never record `owner` for an answer the reply says someone else gave.
+
+**A question that adds a contract** the signed PRD does not name says in its
+meta which option adds which id (`adds: A=CTR-02`, more as
+`A=CTR-02 CTR-03`): only the owner's choice of such an option adds it
+(`untraced-contract`); an answer in their own words adds nothing. `adds:` holds
+that form and nothing else. An answer chooses an option as the letter alone or
+followed by what names it (`A. …`, `A: …`, `A) …`, `(A) …`, `A - …`, `A — …`,
+`A (recommended)`, bold or not). Anything else (`A, …`, "A new one") is read as
+the person's own words. No program judges what follows the letter: a condition
+or a refusal there is not seen, so `prayog ask` prints which option it took
+(§ Asking 5).
 
 **An answer the owner brings.** When the owner replies that the answer is an
 outside party's (legal, operations, a vendor, a council) and they will bring

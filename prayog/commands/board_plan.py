@@ -58,8 +58,9 @@ none. A type's declaration says everything:
               without it the plan is taken to apply; a gate per instance, a
               contract's, is reached per contract ticket), its parent is blocked by no ticket
               that is not done, every ticket of its type under its parent's
-              earlier siblings is done (the repo's earlier waves), and it has
-              no assignee (facts `assignees`).
+              earlier siblings is done (the repo's earlier waves), so is every
+              ticket its entry's `depends_on` names, and it has no assignee
+              (facts `assignees`). The parent's body lists the state it takes.
 
   ref / refs  a type's `ref` is how an entry names its ticket (`{contract}@v{version}`); a type's `refs` maps
               an entry field to the type it names: `needs` makes that ticket a blocker (`blocked_by`, and a
@@ -281,6 +282,8 @@ class _Planner:
         self.needs: dict[str, list[tuple[str, str]]] = {}      # ticket key → [(ref, key of the ticket it needs)]
         self.provided: dict[str, list[str]] = {}               # ticket key → keys of the tickets that provide it
         self.notes: list[str] = []
+        self.entries: dict[str, dict] = {}                     # ticket key → its manifest entry
+        self.rows: dict[str, str] = {}                         # ticket key → its line in its parent's body
 
     def children_of(self, t: str | None) -> list[str]:
         return [k for k, v in self.types.items() if v.get("parent") == t]
@@ -406,6 +409,7 @@ class _Planner:
         lsteps |= {s for k in kids for s in k["lsteps"]}
         state = DONE if root and self.done_at in reached else _derive(self.derive.get(t) or {}, reached)
         self.reached[key] = reached
+        self.entries[key] = inst["entry"] or {}
         attrs = {a: (dict(mine[a], label=lab) if mine.get(a) else None) for a, lab in self.attr_labels(t).items()}
         link = {"type": spec["link"], **mine["link"]} if spec.get("link") and mine.get("link") else None
         progress = None
@@ -455,6 +459,7 @@ class _Planner:
         got = [a for a, v in attrs.items() if v]
         row = (f"- **{inst['values'].get(t)}** {inst['values'].get('title', '')} — {state or 'not started'}"
                + (f", {', '.join(got)}" if got else ""))
+        self.rows[key] = row
         return {"type": t, "key": key, "state": state, "reached": reached, "lsteps": lsteps, "attrs": attrs,
                 "row": row}
 
@@ -478,7 +483,15 @@ class _Planner:
                 earlier = set(sibs[:sibs.index(parent["key"])])
                 if any(c["state"] != DONE for c in self.out if c["parent"] in earlier and c["kind"] == t["kind"]):
                     continue
+            needs = set(self.entries[t["key"]].get("depends_on") or [])
+            if any(c["state"] != DONE for c in self.out if c["kind"] == t["kind"] and c["repo"] == t["repo"]
+                   and _ident(self.entries[c["key"]]) in needs):
+                continue
             t["state"] = r["to"]
+            if parent is not None and parent["body"]:   # the parent's list was written before this was known
+                row = self.rows[t["key"]]
+                head, _, tail = row.rpartition(f" — {r['from']}")
+                parent["body"] = parent["body"].replace(row, f"{head} — {r['to']}{tail}", 1)
 
     def walk(self) -> list[tuple[str, str]]:
         """(type, key) of every ticket the artifacts define, whatever its state."""

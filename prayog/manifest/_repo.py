@@ -12,7 +12,7 @@ __all__ = [
     'item_flow', '_template_regex', 'confined', 'artifact_files', 'artifact_doc',
     'signed_paths', 'item_kind', 'kind_from_branch', '_git', 'kind_at', 'dropped_kind', 'resolve_kind',
     'repo_role', 'optional_gate_off', '_instance_match', 'gate_drops', '_git_out',
-    'docs_root',
+    'docs_root', 'live_repo',
 ]
 
 
@@ -86,6 +86,31 @@ def uncommitted(path: Path) -> bool:
     return r.returncode == 0 and bool(r.stdout.strip())
 
 
+_REF_COPIES: dict[str, Path] = {}   # a copy tree_at made → the repo it was made from
+
+
+def live_repo(repo: Path) -> Path:
+    """The repo a tree_at copy was made from; any other path as it is."""
+    return _REF_COPIES.get(str(repo), repo)
+
+
+def _attach(dest: Path, top: Path, ref: str, gitdir: Path) -> None:
+    """Make the copy a checkout of `ref` that shares the repo's branches and objects. Its git folder sits beside
+    the copy, so nothing is registered in (or written to) the repo. A repo with no integration branch to share is
+    left a plain folder (read as it is)."""
+    try:
+        integration_ref(top)
+    except IntegrationError:
+        return
+    common = Path(_git(top, "rev-parse", "--git-common-dir") or ".git")
+    gitdir.mkdir()
+    (gitdir / "HEAD").write_text((_git(top, "rev-parse", f"{ref}^{{commit}}") or ref) + "\n", encoding="utf-8")
+    (gitdir / "commondir").write_text(f"{(top / common).resolve()}\n", encoding="utf-8")
+    (gitdir / "gitdir").write_text(f"{dest / '.git'}\n", encoding="utf-8")
+    (dest / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
+    _git(dest, "read-tree", "HEAD")
+
+
 def tree_at(path: Path, ref: str):
     """A read-only copy of `path`'s repo at `ref` (prayog check --ref: a gate's facts before its drop), with
     its sibling repos linked beside it so `../{meta}/` still resolves. Returns
@@ -101,6 +126,8 @@ def tree_at(path: Path, ref: str):
     dest.mkdir()
     archive = subprocess.run(["git", "-C", str(top), "archive", ref], capture_output=True, check=True).stdout
     subprocess.run(["tar", "-x", "-C", str(dest)], input=archive, check=True)
+    _attach(dest, top, ref, tmp / ".gitdir")
+    _REF_COPIES[str(dest)] = top
     for sib in top.parent.iterdir():
         if sib != top and sib.is_dir() and not (tmp / sib.name).exists():
             (tmp / sib.name).symlink_to(sib)

@@ -35,7 +35,9 @@ lane's (§ When the owner resolves).
    entry is refused (`owner-decisions-unpacked`).
 3. **Each entry** is the original question re-asked of the owner, recorded with
    `prayog ask record <the packet> --open`; its meta block adds `from:` (the
-   log and the question, `solution-questions Q3`), its question's `targets:`, and
+   log and the question, `solution-questions Q3`), its question's `targets:` (and `adds:`, where the question has it, with the
+   letters of the entry's own options, each option that adds worded as the
+   question's), and
    `provisional:` (the answer
    given for the owner), `round:` the packet's cycle, and `kind:` the decision
    kind it settles. An `ask: always` kind holds the packet (`blocks: true`);
@@ -46,7 +48,14 @@ lane's (§ When the owner resolves).
    provisional answer rests on `none`, then `assumed`, then `observed`
    evidence). More owner choices (brought facts aside)
    than `decision_packet.cap` opens the packet with a `scope-change` question
-   that recommends a smaller phase (`packet-over-cap`).
+   that recommends a smaller phase (`packet-over-cap`). That one opening entry
+   was answered nowhere, so it carries no `from` or `provisional`; record it
+   first. It offers two options: the **recommended one is the smaller
+   phase**, the other keeps the full scope. Only choosing the smaller phase (or
+   answering in the owner's own words) is a changed answer; keeping the scope
+   confirms the item as it stands. It is accepted so only when the cycle's other owner decisions (those
+   already written, and the `ask: always` ones answered for the owner and not
+   yet written) are over the cap; every other rule holds for it.
 5. **The owner resolves it** (`prayog check <the resolve step> {id}` validates
    it, § When the owner resolves); `prayog ask` keeps its header (`status`,
    `cycle`, `checked-at`).
@@ -59,6 +68,9 @@ lane's (§ When the owner resolves).
    out is the escalation question, never another send-back (`send-back-limit`).
 
 ## When the owner resolves
+
+- The resolve step is not done, and its check fails (`owner-unanswered`), while
+  an entry of the current cycle has neither an answer nor a send-back.
 
 - **A lane whose gate reviews the promoted paper** (`gates.<gate>.review`: the
   PM lane's prd gate, the solution gate) resolves **after promote**, at the

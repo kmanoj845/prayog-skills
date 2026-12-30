@@ -153,8 +153,13 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv[1:])
     cwd = Path(".").resolve()
     if a.cmd == "prs":
-        prog = pm.programme(Path(a.programme).parent.parent)
-        roles = {n: str((r or {}).get("role") or "") for n, r in (prog.get("repos") or {}).items()}
+        prog, why = pm.json_doc(Path(a.programme))   # the file as named, wherever it sits
+        roles = {n: str((r or {}).get("role") or "") for n, r in ((prog or {}).get("repos") or {}).items()}
+        unknown = [r for r in a.repo if not roles.get(r.split("/")[-1])]
+        if unknown:   # without a role a work branch's lane would be a guess
+            print(f"FAIL  board links\n      no-role: {', '.join(unknown)} has no role in {a.programme}"
+                  f"{f' ({why})' if why else ''} — pass the meta repo's .prayog/programme.json")
+            return 1
         got, unread = prs(a.id, a.kind, a.item, roles, a.repo, cwd)
         if unread:
             print(pm.unchecked_line(unread))

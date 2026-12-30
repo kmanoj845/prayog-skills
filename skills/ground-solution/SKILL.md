@@ -122,7 +122,9 @@ repo provides or consumes (provider clone or forge), the PRD on meta, the progra
 **anything in this repo** — its code at any depth, tests, `docs/specification/` (as-built, ADRs), configs and
 build manifest — with this initiative's own `docs/grounding/{id}/`. Never another item's papers (their
 grounding, specs, …), `prayog-skills/` beyond this skill's package and the shared references, or chat and agent
-transcripts (`.claude/`, `.cursor/`) (`borrowed-answer`). Run the validator; do not read its source to learn a
+transcripts (`.claude/`, `.cursor/`)
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Run the validator; do not read its source to learn a
 format. Declare every file read in the manifest `read` list.
 
 ### Question message

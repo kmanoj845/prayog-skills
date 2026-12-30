@@ -15,9 +15,14 @@ it occurs), and a severity.
 | **S5 Cases assert behaviour** | Each test case, turned into a test, would fail if its behaviour were missing: its `then` is an observable outcome at the boundary; the negative paths the spec names have cases. |
 | **S6 Data** | Ownership, lifetime, migrations and retention match the PRD's data flows; nothing is kept longer or wider than the PRD allows. |
 | **S7 Waves are buildable** | Dependencies and order let each wave be built and proved on its own; proofs are runnable commands that exercise the wave's REQs. |
-| **S8 Tasks are self-contained** | A builder loading only a task's context can do it: sections and paths are sufficient beyond the files it touches. |
+| **S8 Tasks are the right size and self-contained** | A builder loading only a task's context can do it: sections and paths are sufficient beyond the files it touches. For each task ask: what can someone see or call when it merges; and could it be joined to another task without breaking `/write-spec` § Task size (one observable behaviour, one repo, one pull request; never setup, tests, documents, user-interface checks or a single layer on its own; each split justified and cut by behaviour). If it could be joined, that is a finding. A size `FAIL` is `critical`: after the spec gate the tasks cannot be re-cut without reopening the spec. |
 | **S9 Manifest honesty** | The spec prose, its manifest, the work-manifest and `test-cases.md` agree. |
 | **S10 Product boundary** | No decision changes what a user sees beyond the PRD; every product item is the PM's. |
+
+**Undecided behaviour is `critical`, never `should-fix`.** Where the package does not say what happens — an
+input, a state, an error or an order left open, "to be decided", two outcomes either of which would do, a case the
+spec names without its result — the row it bears on (`S1`, `S3`, `S5`, …) `FAIL`s as `critical`: the builder
+would decide it, and the gate's approver signs no open question.
 
 Build every finding from **this** package and quote it; this file names no
 example.
@@ -34,11 +39,13 @@ example.
 
 | Rows | `recommend.action` | Outcome → next |
 |---|---|---|
-| S10 `FAIL` | `stop` | `failed` → the stop "PRD rejected: re-triage": the PM re-triages the item as the next revision of its id |
-| any other `critical` `FAIL` | `findings` | `findings` → `/write-spec` |
+| S10 `FAIL`, `cause: prd` | `stop` | `failed` → the stop "PRD rejected: re-triage": the PM re-triages the item as the next revision of its id |
+| S10 `FAIL`, `cause: spec`, or any other `critical` `FAIL` | `findings` | `findings` → `/write-spec` |
 | otherwise | `pass` | `pass` → the spec pull request |
 
 S1, S7 and S10 `FAIL`s are always `critical`: S1 and S7 leave a requirement
 unbuilt or unprovable (no task, no case, or a proof that never runs it), and
-S10 is the product boundary. Every reason in `recommend.reasons` cites the row
+S10 is the product boundary. An S10 `FAIL` records its `cause` in the row: `spec` when the spec added a choice
+the PRD does not make and can drop it or follow the PRD; `prd` only when the signed PRD itself is wrong, so no
+spec can be right. An S10 `FAIL` is never accepted at the cap. Every reason in `recommend.reasons` cites the row
 it comes from (`S1`…`S10`).

@@ -35,6 +35,13 @@ def codes(findings) -> set[str]:
     return {str(f).split(":", 1)[0] for f in findings}
 
 
+def read_warnings() -> list[str]:
+    """The read-outside-scope warnings raised since the last call (and clears every warning)."""
+    sys.path.insert(0, str(ROOT))
+    from prayog import manifest as pm
+    return [w for w in pm.warnings() if w.startswith("read-outside-scope: ")]
+
+
 def git(repo: Path, *a: str) -> str:
     return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
                           check=True, capture_output=True, text=True).stdout.strip()

@@ -75,9 +75,10 @@ def _item_tickets(repo: Path, iid: str, what: str) -> tuple[list[dict] | None, s
     if forge.unread():
         return None, f"{what}: {forge.unread()}"
     # the search finds the item's and its wave/task tickets' markers; only the whole item marker counts
-    r = forge.gh("search", "issues", f"prayog-board: {iid}", "--owner", owner, "--include-prs=false",
-                 "--json", "number,labels,body,repository", "--limit", "50", cwd=repo, timeout=30,
-                 host=None if host == "github.com" else host)
+    r = retry(lambda: forge.gh("search", "issues", f"prayog-board: {iid}", "--owner", owner, "--include-prs=false",
+                               "--json", "number,labels,body,repository", "--limit", "50", cwd=repo, timeout=30,
+                               host=None if host == "github.com" else host),
+              ok=lambda got: got is not None and got.returncode == 0)
     try:
         hits = json.loads(r.stdout) if r is not None and r.returncode == 0 else None
     except ValueError:

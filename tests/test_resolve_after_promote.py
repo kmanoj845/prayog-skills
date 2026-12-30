@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_prd_return import ID, Walk, manifest, write_manifest  # noqa: E402
 
+from prayog.commands import check  # noqa: E402
 from prayog.rules.papers import prd, questions, readiness  # noqa: E402
 
 CHANGED = """
@@ -69,6 +70,19 @@ class ResolveAfterPromote(unittest.TestCase):
             # the judge collecting the packet through the loops is never refused for it
             self.assertFalse([e for e in questions.lint(w.packet, review=False)
                               if e.startswith("resolve-before-promote")])
+
+    def test_the_resolve_step_does_not_pass_with_an_entry_awaiting_the_owner(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Owner(Path(d))
+            res = check.check_step("resolve-decisions", ID, w.meta)
+            self.assertNotIn("owner-unanswered", [f["code"] for f in res["findings"]])
+            t = w.packet.read_text().replace("- status: resolved", "- status: awaiting-owner")   # as recorded open
+            w.packet.write_text(t.replace("- answer: A — the recommendation, accepted\n- answered-by: owner\n",
+                                          "- answer: \n"))
+            res = check.check_step("resolve-decisions", ID, w.meta)
+            self.assertIn("owner-unanswered", [f["code"] for f in res["findings"]], res)
+            self.assertEqual(res["verdict"], "FAIL")
+            self.assertFalse([ln for ln in res["next"] if ln.startswith("Next:")], res["next"])
 
     def test_the_promoted_prd_is_not_judged_while_the_packet_awaits_its_owner(self):
         with tempfile.TemporaryDirectory() as d:

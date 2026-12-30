@@ -86,8 +86,14 @@ Follow these steps in order. They are not advice.
    - each case recorded `"failed-first": false`: its `why` holds (the case
      really is met by earlier code) and the test still asserts the case's
      `then`; a test that could never fail is a blocking finding;
+   - each case that names a `fault` in the test cases: the record's `fault` says
+     that fault was put in and the test failed with it, the test's assertion
+     could not pass with the fault present, and the fault is not left in the
+     diff; a missing or implausible record is a blocking finding (cases that
+     name no fault are not held to this);
    - nothing outside the task's declared files (an answered `task-scope`
-     deviation aside); anything else is a finding against the record.
+     deviation aside; a `create` entry with `*` in its file name is one new file
+     in that folder, never two); anything else is a finding against the record.
    The curated `two-axis-review` skill (`skills/community/two-axis-review/`),
    when the programme mounts it, may run the Standards and Spec axes; use its
    report as input, keep its findings-only rule, and tie each finding you
@@ -103,6 +109,13 @@ Each finding is one line: the id it is about, `blocking` or `advisory`, what
 is wrong, and the fix. `REQ-04 blocking: the cache call has no timeout;
 BEH-04 says a slow store returns an empty list within 300 ms — add the
 timeout and a test for TCS-007.` A finding with no id is not posted.
+
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog check build-task {id}
+--task {task}` lists on the task record, answer in one line: did the read
+influence the work? Put the line in the review comment. "Yes" is a blocking
+finding.
 
 ## Review block
 
@@ -131,7 +144,10 @@ review-change:
 ```
 
 `outcome: findings` when any finding is blocking, `pass` otherwise. A push
-after the review makes it stale: review the new head again.
+after the review makes it stale: review the new head again. The one exception
+is the push that changes only the review file below. `prayog check task`
+refuses any other (`stale-review`). Once a task has had a review, it also
+refuses a head without the review file: it is never deleted.
 
 **Keep the block in the repo too.** Write the same block as the manifest of
 `docs/spec/{id}/reviews/{task}.md` on the task branch (`## manifest`, one
@@ -166,7 +182,9 @@ which marks the record `resolved` and continues.
 
 Read only what step 5 names, `.github/prayog/policy.json`, `AGENTS.md` and
 `README.md`. Never another task's record, other items' specs, chat or agent
-transcripts, or the builder's reasoning (`borrowed-answer`).
+transcripts, or the builder's reasoning
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope).
 
 ## End of run
 

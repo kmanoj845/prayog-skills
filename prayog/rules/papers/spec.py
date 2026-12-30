@@ -53,7 +53,7 @@ Findings:
                          artifacts.migration-plan.kinds) without docs/migration/{id}.md,
                          or one missing a stated steps / undo / check section
   bad-handoff            handoff does not match the workflow
-  borrowed-answer        a declared read outside the read scope
+  borrowed-answer        a forbidden kind of read outside the scope (others warn: read-outside-scope)
 Exit 0 when clean, 1 otherwise. Stdlib only.
 """
 from __future__ import annotations
@@ -137,7 +137,8 @@ def check_work_manifest(wm: dict, own: str, repo: Path, spec_secs: dict, prd_sec
     made: set[str] = set()
     for tid in order:
         planned[tid] = set(made)
-        made |= {f.get("path") for f in tasks[tid].get("files") or [] if isinstance(f, dict) and f.get("action") == "create"}
+        made |= {f.get("path") for f in tasks[tid].get("files") or [] if isinstance(f, dict)
+                 and f.get("action") == "create" and "*" not in str(f.get("path"))}   # a name not known yet
     for tid, t in tasks.items():
         exists = lambda rel: (repo / rel).exists() or rel in planned[tid]  # noqa: E731
         if pm.blank(t.get("title")) or pm.blank(t.get("kind")):
@@ -149,6 +150,8 @@ def check_work_manifest(wm: dict, own: str, repo: Path, spec_secs: dict, prd_sec
             path, action = (f or {}).get("path"), (f or {}).get("action")
             if action not in pm.vocab("file_action") or not inside(path):
                 errs.append(f"bad-file-action: {tid} file {path!r} action {action!r}")
+            elif "*" in path and pm.wildcard_problem(path, action):
+                errs.append(f"bad-file-action: {tid} file {path!r}: {pm.wildcard_problem(path, action)}")
             elif action == "create" and (repo / path).exists():
                 errs.append(f"bad-file-action: {tid} creates {path}, which already exists")
             elif action != "create" and not exists(path):
@@ -169,7 +172,8 @@ def check_work_manifest(wm: dict, own: str, repo: Path, spec_secs: dict, prd_sec
             errs.append(f"thin-context: {tid} modifies {missing} but its context code-paths omit them")
         for p in (ctx.get("code-paths") or []) + (ctx.get("adrs") or []):
             if not inside(p) or not exists(p):
-                creates = {f.get("path") for f in t.get("files") or [] if f.get("action") == "create"}
+                creates = {f.get("path") for f in t.get("files") or [] if f.get("action") == "create"
+                           and "*" not in str(f.get("path"))}
                 if p not in creates:
                     errs.append(f"thin-context: {tid} context path {p!r} does not exist")
         if not ctx.get("spec-sections"):
@@ -387,7 +391,7 @@ def lint(path: Path) -> list[str]:
         errs.append("bad-manifest: round must be an int >= 1 (bump it when revising after review findings)")
     errs += pm.check_handoff(m, SKILL, "pass")
     scope = FIXED_READS + pm.DESIGN_READS + pm.consumer_reads(repo, own)
-    errs += pm.read_scope(m.get("read"), scope, own, SKILL, repo_wide=True, meta=pm.meta_name(repo),
+    errs += pm.read_scope(m.get("read"), scope, own, SKILL, at=path, repo_wide=True, meta=pm.meta_name(repo),
                           design=pm.design_name(repo))
     return list(dict.fromkeys(errs))
 

@@ -27,7 +27,7 @@ Manifest (```json under ## manifest):
 Findings:
   malformed-weeks     an estimate {weeks, calendar} (each part optional) present and malformed:
                     not whole weeks, or not an ISO week range (a missing one reads "not estimated", never refused)
-  borrowed-answer     a declared read outside the read scope (another item's papers, the harness, transcripts)
+  borrowed-answer     a forbidden kind of read outside the scope (others warn: read-outside-scope)
   no-code-access      no code-access source named (references/code-access.md; contract code_access.sources)
   bad-manifest        missing / invalid manifest, contract envelope or vocabulary
   bad-stamp-lane      the stamp does not name the paper's author (write-solution; candidate 2:
@@ -37,7 +37,9 @@ Findings:
   unordered-repo      (candidate 1, the promoted solution) a repo in the impact is missing from the order; a
                       rival (candidate 2) may touch fewer repos than the map, which is the superset
   two-providers       one contract id appears twice (one provider per contract version)
-  untraced-contract   a contract id the signed PRD does not define, with no question to the PRD
+  untraced-contract   a contract id the signed PRD does not define that is not the next id after the PRD's, or
+                      has no question naming it behind it (q: Q<n>) whose owner chose the option that adds it (meta
+                      `adds:`; in the log, or in the decision packet, confirming or overriding). A candidate waiting on that question (needs-input) may name it unanswered
   unknown-api         a contract's api is not among its provider's providesApis in the catalog (a new interface: v1)
   stale-version       a contract's version is not the next after the latest version of its api another item holds
                       (the other solutions that still stand, and the contracts on the provider's integration branch)
@@ -156,6 +158,98 @@ def owner_asked(c: dict, kind: str, asked: dict[str, dict]) -> str | None:
     return None
 
 
+def adding_options(value) -> dict[str, set[str]]:
+    """A question's meta `adds: A=CTR-02 CTR-03, C=CTR-02`: the contract ids each option adds. The exact form only:
+    a value holding anything else ("B=none, no CTR-02") marks nothing."""
+    cid = pm.id_fragment("CTR")
+    one = rf"[A-E]\s*=\s*{cid}(?:(?:\s*,\s*|\s+){cid})*"
+    text = str(value or "").strip()
+    if not re.fullmatch(rf"{one}(?:\s*,\s*{one})*", text):
+        return {}
+    pairs = re.findall(rf"([A-E])\s*=((?:(?![A-E]\s*=).)*)", text)
+    if len({k for k, _ in pairs}) != len(pairs):   # one letter marked twice says two things
+        return {}
+    return {k: set(re.findall(cid, v)) for k, v in pairs}
+
+
+def _worded(text) -> str:
+    return " ".join(str(text or "").split()).strip(" .*`").casefold()
+
+
+def not_added(cid: str, q: str, block: dict, owners: dict[str, dict], waiting: bool) -> str:
+    """'' when the owner's answer to the log's question chose an option that adds contract `cid`; else why not.
+    The owner's answer is the latest one in the decision packet (`owners`), else the log's own when the owner gave
+    it. The option is the one marked `adds`, never read from an answer's wording. A packet entry's marker is
+    trusted only for an option worded as the question's: as one the question marks, or, when the question marks
+    none, as its option of the same letter."""
+    log, entry = block["fields"], owners.get(q)
+    given = entry or (block if log.get("answered-by") == "owner" and not pm.blank(log.get("answer")) else None)
+    if given is None:
+        return "" if waiting and pm.blank(log.get("answer")) else f"rests on {q}, which its owner has not answered"
+    f = given["fields"]
+    if not pm.blank(f.get("send-back")):
+        return f"rests on {q}, which its owner sent back"
+    letter = pm.chosen_option(f.get("answer"))
+    if not letter:
+        return f"rests on {q}, whose owner answered in their own words, not by choosing an option that adds it"
+    chosen = _worded(given["options"].get(letter))
+    same = bool(chosen) and chosen == _worded(block["options"].get(letter))
+    marked = f.get("adds")
+    if not marked:
+        if entry and not same:
+            return (f"rests on {q}, whose owner chose option {letter} of the decision packet's entry, which is not "
+                    f"the question's option {letter} and has no `adds:` of its own")
+        marked = log.get("adds")
+    if not marked:
+        return f"rests on {q}, which marks no option as adding it (meta `adds: <option>={cid}`)"
+    for value in (marked, log.get("adds")):
+        if value and not adding_options(value):
+            return f"rests on {q}, whose `adds:` {value!r} is not in the form `A=CTR-02 CTR-03, C=CTR-02`"
+    if cid not in adding_options(marked).get(letter, set()):
+        return f"rests on {q}, whose owner chose option {letter}, which does not add it"
+    if entry:
+        adding = {_worded(block["options"].get(k)) for k, ids in adding_options(log.get("adds")).items() if cid in ids}
+        if not (chosen in adding if log.get("adds") else same):
+            return (f"rests on {q}, whose owner chose option {letter} of the decision packet's entry, which is not "
+                    f"worded as an option the question marks as adding it")
+    return ""
+
+
+def late_contract_problems(m: dict, prd_ctrs: set[str], asked: dict[str, dict], packet: Path,
+                           waiting: bool) -> list[str]:
+    """Contracts found after the PRD was signed (the PRD is not rewritten): each takes the next id after the PRD's,
+    and rests on a question naming it whose owner chose to add it — in person in the log, or in the decision packet,
+    where the owner's answer confirms or overrides the one given for them. `asked`: the log's question blocks.
+    `waiting`: a candidate whose outcome is needs-input."""
+    late = [c for c in m.get("contracts") or [] if isinstance(c, dict) and CTR.match(str(c.get("id")))
+            and c["id"] not in prd_ctrs]
+    num = lambda i: int(i.split("-")[1])  # noqa: E731
+    last = max((num(i) for i in prd_ctrs if CTR.match(i)), default=0)
+    nxt = set(range(last + 1, last + 1 + len({c["id"] for c in late})))
+    owners = {}
+    if packet.is_file():
+        for b in pm.question_blocks(packet.read_text(encoding="utf-8")):
+            f = b["fields"]
+            ref = str(f.get("from", "")).split()
+            if len(ref) == 2 and ref[0] == "solution-questions" and f.get("answered-by") == "owner" \
+                    and not (pm.blank(f.get("answer")) and pm.blank(f.get("send-back"))):
+                owners[ref[1]] = b
+    errs = []
+    for c in late:
+        cid, q = c["id"], str(c.get("q") or "")
+        block = asked.get(q)
+        named = block and re.search(rf"{cid}(?!\d)", " ".join(str(v) for k, v in block["fields"].items() if k != "adds"))
+        why = "is not the next contract id after the PRD's" if num(cid) not in nxt else \
+            "names no question in docs/solution/{id}-questions.md (q: Q<n>)" if not block else \
+            f"rests on {q}, which does not name {cid}" if not named else \
+            not_added(cid, q, block, owners, waiting)
+        if why:
+            errs.append(f"untraced-contract: {cid} is not a contract the signed PRD defines and {why} — adopt the "
+                        f"PRD's CTR ids; a contract found after the PRD is signed takes the next id, with a question "
+                        f"naming it behind it (q: Q<n>) whose owner chose the option that adds it")
+    return errs
+
+
 def shape_of(m: dict) -> tuple:
     """What a design's shape is, never its wording: the repos it touches (its order), its contracts (interface,
     provider, type, consumers) and who owns which data. Rollout, compatibility and decision wording do not count."""
@@ -228,17 +322,17 @@ def no_rival_file(path: Path) -> bool:
     return path.is_file() and no_rival_manifest(pm.manifest(path.read_text(encoding="utf-8"))[0] or {})
 
 
-def no_rival(m: dict, item: str) -> list[str]:
+def no_rival(m: dict, item: str, path: Path) -> list[str]:
     """The no-rival form: candidate 2 is the red team's record alone, handed to /evaluate-solution."""
     errs = []
     if m.get("candidate") != 2:
         errs.append(f"bad-manifest: candidate {m.get('candidate')!r} — the red team's record is candidate 2")
-    extra = sorted(set(m) - {"item", "candidate", "red_team", "handoff", "read", "sources", "returned"})
+    extra = sorted(set(m) - {"item", "candidate", "red_team", "handoff", "read", "sources", "callouts", "returned"})
     if extra:
         errs.append(f"bad-manifest: a no-rival candidate 2 is the record alone (item, candidate, red_team, handoff, "
-                    f"read, sources); it has {', '.join(extra)}")
+                    f"read, sources, callouts); it has {', '.join(extra)}")
     errs += pm.check_handoff(m, RED, "no-rival")
-    return errs + pm.design_reads(m, item, RED)
+    return errs + pm.design_reads(m, item, RED, at=path)
 
 
 def returned(m: dict) -> int:
@@ -297,16 +391,16 @@ def unfolded_answers(m: dict, n: int, blocks: list[dict]) -> list[tuple[str, str
             and n in pm.applies_to(q, n) and q["id"] not in have]
 
 
-def owner_unfolded(m: dict, packet: Path) -> list[str]:
-    """The fold folds every answer the owner changed in the packet (another option, their own words), and every
-    answered review entry whose option has an edit: its id in `folded`. A changed root never reaches the fold
-    (major); an edit `none…` changes nothing."""
+def owner_edits(packet: Path) -> list[dict]:
+    """The packet entries a fold has to apply: an answer the owner changed (another option, their own words), and
+    an answered review entry whose option has an edit. A changed root never reaches the fold (major); an edit
+    `none…` changes nothing."""
     if not packet.is_file():
         return []
-    have, roots, errs = folds(m), set(pm.contract()["decision_packet"]["roots"]), []
+    roots, out = set(pm.contract()["decision_packet"]["roots"]), []
     for b in pm.question_blocks(packet.read_text(encoding="utf-8")):
         f = b["fields"]
-        if b["id"] in have or f.get("kind") in roots:
+        if f.get("kind") in roots:
             continue
         if pm.REVIEW_FROM.match(str(f.get("from", ""))):
             if pm.blank(f.get("answer")):
@@ -315,13 +409,45 @@ def owner_unfolded(m: dict, packet: Path) -> list[str]:
             edit = str(((b.get("option_parts") or {}).get(letter) or {}).get("edit") or "").strip() if letter else ""
             if letter and (not edit or edit.lower().startswith(("none", "back into the cycle"))):
                 continue
+            out.append(b)
+        elif pm.packet_changed(b):
+            out.append(b)
+    return out
+
+
+def owner_unfolded(m: dict, packet: Path) -> list[str]:
+    """The fold folds every packet entry that needs it (owner_edits): its id in `folded`."""
+    have, errs = folds(m), []
+    for b in owner_edits(packet):
+        f = b["fields"]
+        if b["id"] in have:
+            continue
+        if pm.REVIEW_FROM.match(str(f.get("from", ""))):
+            letter = pm.chosen_option(f.get("answer"))
+            edit = str(((b.get("option_parts") or {}).get(letter) or {}).get("edit") or "").strip() if letter else ""
             errs.append(f"review-unfolded: the owner's review {b['id']} ({f.get('from')}) chose "
                         f"{'option ' + letter if letter else 'their own words'} — edit {edit or f.get('answer')!r}; "
                         f"the fold applies it and names {b['id']} in folded")
-        elif pm.packet_changed(b):
+        else:
             errs.append(f"owner-unfolded: the owner changed {b['id']} in the decision packet; the fold applies the "
                         f"answer and names {b['id']} in folded")
     return errs
+
+
+def fold_changed(path: Path) -> list[str]:
+    """What the fold changed in the signed-off promoted solution: the ids in its `folded` the owner's packet made it
+    apply, and those the chosen candidate had not folded already (an answer given since). Empty: the fold left the
+    paper as the judge read it."""
+    m = pm.manifest(path.read_text(encoding="utf-8"))[0] or {} if path.is_file() else {}
+    folded = {str(q) for q in m.get("folded") or []}
+    if not folded:
+        return []
+    item = path.stem
+    n = (m.get("promote") or {}).get("chosen_n") if isinstance(m.get("promote"), dict) else None
+    cand = path.parent / item / f"{n}.md"
+    before = (pm.manifest(cand.read_text(encoding="utf-8"))[0] or {}).get("folded") if cand.is_file() else None
+    owed = {b["id"] for b in owner_edits(path.parent / f"{item}-decisions.md")}
+    return sorted((folded - {str(q) for q in before or []}) | (folded & owed), key=pm.id_key)
 
 
 def check_promote(path: Path, item: str, m: dict, outcome: str | None) -> list[str]:
@@ -397,7 +523,7 @@ def lint(path: Path) -> list[str]:
     if cand == 2:
         errs += red_team(m, path)
         if no_rival_manifest(m):
-            return list(dict.fromkeys(errs + no_rival(m, item)))
+            return list(dict.fromkeys(errs + no_rival(m, item, path)))
     errs += pm.estimate_problems(m.get("estimate"), "estimate")
     meta = pm.programme_meta(home)
     impacted = impact_in(home, item)
@@ -413,7 +539,12 @@ def lint(path: Path) -> list[str]:
     seen: set[str] = set()
     services = catalog_services(meta)
     qlog = home / "docs" / "solution" / f"{item}-questions.md"
-    asked = {q["id"]: q["fields"] for q in pm.question_blocks(qlog.read_text(encoding="utf-8"))} if qlog.is_file() else {}
+    logged = {q["id"]: q for q in pm.question_blocks(qlog.read_text(encoding="utf-8"))} if qlog.is_file() else {}
+    asked = {i: q["fields"] for i, q in logged.items()}
+    if prd_ctrs is not None:
+        waiting = cand is not None and (m.get("handoff") or {}).get("outcome") == "needs-input"
+        errs += late_contract_problems(m, prd_ctrs, logged, home / "docs" / "solution" / f"{item}-decisions.md",
+                                       waiting)
     for c in m.get("contracts") or []:
         if not isinstance(c, dict) or not CTR.match(str(c.get("id"))) or c.get("type") not in TYPES \
                 or not c.get("provider") or not isinstance(c.get("consumers"), list) \
@@ -423,9 +554,6 @@ def lint(path: Path) -> list[str]:
                         f"catalog providesApis name>, type: {'|'.join(TYPES)}, provider, consumers: [...], "
                         f"version: int, breaking: bool}}: {c}")
             continue
-        if prd_ctrs is not None and c["id"] not in prd_ctrs and not c.get("q"):
-            errs.append(f"untraced-contract: {c['id']} is not a contract the signed PRD defines — adopt the PRD's "
-                        f"CTR ids; a contract the PRD does not name is a question to the PRD (q: Q<n>)")
         if c["id"] in seen:
             errs.append(f"two-providers: {c['id']} is declared twice — one provider per contract version")
         seen.add(c["id"])
@@ -480,7 +608,7 @@ def lint(path: Path) -> list[str]:
         errs.append(f"oversized-solution: {size} lines outside the manifest (limit {MAX_LINES}) — keep tables, "
                     f"classes and payload fields in the repo specs")
     errs += pm.code_access_problems(m)
-    errs += pm.design_reads(m, item, author)
+    errs += pm.design_reads(m, item, author, at=path)
     outcome = (m.get("handoff") or {}).get("outcome")
     if cand is None:
         errs += check_promote(path, item, m, outcome)

@@ -45,7 +45,9 @@ in the manifest's `sources` at the commit read, and what was not as it should be
 ### Read scope
 
 Read only the inputs above, the question log `docs/readiness/{id}/questions.md` (the answers candidate 1
-settled), live `docs/prd/*.md` (to know what a shape would touch) and `.prayog/service-catalog*.yaml`. The manifest's `read` lists every file read (`borrowed-answer`).
+settled), live `docs/prd/*.md` (to know what a shape would touch) and `.prayog/service-catalog*.yaml`. The manifest's `read` lists every file read
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope).
 
 ## Sequence
 
@@ -73,7 +75,7 @@ settled), live `docs/prd/*.md` (to know what a shape would touch) and `.prayog/s
      shape decision of its own (`source_stage: write-prd-red`) — never only its words (`same-shape`).
      Handoff outcome `pass`.
    - **No rival** — every attack failed: candidate 2 is its stamp and manifest alone (`candidate`,
-     `red_team` with `verdict: no-rival`, `handoff`, `read`, `sources`), no body. It shows at least the
+     `red_team` with `verdict: no-rival`, `handoff`, `read`, `sources`, and `callouts` for a source that needs one), no body. It shows at least the
      contract's number of attacks (`steps.write-prd-red.red-team.no-rival-min-attacks`), each with
      `holds`: why the claim held (`thin-no-rival`). Handoff outcome `no-rival`.
 6. **The same job: carry what candidate 1 settled.** Every closed assumption keeps its status and every

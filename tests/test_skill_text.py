@@ -1,6 +1,7 @@
 """What a skill tells the person running it at the points the contract cannot check by itself."""
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -8,7 +9,124 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 
+def skill_text(name: str) -> str:
+    return " ".join((ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8").split())
+
+
 class TextTest(unittest.TestCase):
+    def test_a_judge_is_told_every_file_it_must_write(self) -> None:
+        """A judge told to write only its review could not satisfy the check, which wants the packet and, for an
+        accepted row, the callout in the signed paper."""
+        for skill in ("review-solution", "review-contract"):
+            text = skill_text(skill).split("## NON-NEGOTIABLE")[1]
+            self.assertIn("decision packet", text, skill)
+            self.assertIn("`callouts`", text, skill)
+        self.assertIn("`callouts`", skill_text("review-plan").split("## NON-NEGOTIABLE")[1])
+
+    def test_the_solution_judge_knows_a_repo_with_no_code_has_no_use_site(self) -> None:
+        self.assertIn("no product code", skill_text("review-solution"))
+
+    def test_the_forge_steps_fall_back_to_rest(self) -> None:
+        text = skill_text("forge/open-pr")
+        for said in ("`gh pr edit`", "requested_reviewers", "team_reviewers[]", "/labels"):
+            self.assertIn(said, text)
+        self.assertIn("Add a label to a pull request", skill_text("build-task"))
+        self.assertIn("/labels", (ROOT / "references" / "forge-reads.md").read_text(encoding="utf-8"))
+
+    def test_a_judge_brief_holds_no_user_name(self) -> None:
+        text = " ".join((ROOT / "references" / "judge-context.md").read_text(encoding="utf-8").split())
+        self.assertIn("written from `~`", text)
+
+    def test_a_task_is_one_behaviour(self) -> None:
+        said = skill_text("write-spec")
+        for s in ("one behaviour that a user or calling system can observe", "one repo", "one pull request",
+                  "Never a task on its own", "a single layer", "about 800 lines", "signed contract",
+                  "which of these justifies it", "never by layer"):
+            self.assertIn(s, said)
+        rows = " ".join((ROOT / "skills" / "review-spec" / "references" / "spec-checks.md")
+                        .read_text(encoding="utf-8").split())
+        for s in ("see or call when it merges", "joined to another task"):
+            self.assertIn(s, rows)
+
+    def test_a_test_is_shown_to_fail_for_its_fault(self) -> None:
+        self.assertIn("names the fault its test must catch", skill_text("write-tests"))
+        self.assertIn('"fault"', skill_text("write-tests"))
+        self.assertIn("put the case's fault in", skill_text("build-task"))
+        self.assertIn("`fault`", skill_text("review-change"))
+
+    def test_the_spec_judge_writes_the_decision_packet(self) -> None:
+        """references/decision-packet.md: each lane's judge writes its packet; the spec gate reads it."""
+        import json
+        lock = json.loads((ROOT / "delivery-contract.lock.json").read_text(encoding="utf-8"))
+        self.assertIn("spec-decisions", lock["nodes"]["review-spec"]["produces"])
+        text = " ".join((ROOT / "skills" / "review-spec" / "SKILL.md").read_text(encoding="utf-8").split())
+        for said in ("**Decision packet.**", "docs/spec/{id}/decisions.md", "--open", "`provisional:`"):
+            self.assertIn(said, text)
+
+    def test_the_spec_resolve_step_marks_the_adrs_the_owner_settled(self) -> None:
+        """The spec gate refuses an adr-required decision whose ADR is not accepted."""
+        import json
+        lock = json.loads((ROOT / "delivery-contract.lock.json").read_text(encoding="utf-8"))
+        for art in ("spec-decisions", "spec", "work-manifest", "spec-questions", "adr"):
+            self.assertIn(art, lock["nodes"]["resolve-spec"]["produces"])
+        text = " ".join((ROOT / "skills" / "resolve-spec" / "SKILL.md").read_text(encoding="utf-8").split())
+        for said in ("set that ADR's `status: accepted`", "`adr-not-accepted`", "the ADR files"):
+            self.assertIn(said, text)
+
+    def test_open_pr_says_which_check_prints_the_branches_and_posts_the_comment(self) -> None:
+        text = " ".join((ROOT / "skills" / "forge" / "open-pr" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertIn("the step whose paper carries the baton", text)
+        self.assertIn("the gate's check prints none", text)
+        self.assertIn("`handoff.forge.comment-from`", text)
+        self.assertIn("first comment", text)
+
+    def test_a_resolve_step_writes_the_review_record_before_recording_the_last_answer(self) -> None:
+        for skill in ("resolve-decisions", "resolve-solution", "resolve-spec"):
+            text = " ".join((ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").split())
+            self.assertIn("before you record the last review answer", text, skill)
+
+    def test_the_solution_writer_leaves_room_under_the_size_limit(self) -> None:
+        """Promote and fold add lines; a candidate at the limit fails the promoted paper."""
+        from prayog.rules.papers import solution
+        text = " ".join((ROOT / "skills" / "write-solution" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertIn(f"{solution.MAX_LINES - 10} lines or fewer", text)
+        self.assertIn(f"the limit is {solution.MAX_LINES}", text)
+
+    def test_the_red_team_wrapper_names_both_lanes_that_call_it(self) -> None:
+        text = (ROOT / "skills" / "community" / "strategy-red-team" / "SKILL.md").read_text(encoding="utf-8")
+        for said in ("/write-prd-red", "/write-solution-red", "docs/solution/{id}/1.md"):
+            self.assertIn(said, text)
+        self.assertNotIn("One caller, one step", text)
+
+    def test_the_intake_commit_allows_for_the_triage_log_before_it(self) -> None:
+        text = " ".join((ROOT / "skills" / "write-outline" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("as the first commit on the item's work branch", text)
+        self.assertIn("triage's question log may be on the branch already", text)
+
+    def test_the_prd_schema_lists_the_pm_lanes_decision_kinds(self) -> None:
+        """The writer's read scope does not lead it to the contract, so the schema it reads lists the kinds."""
+        import json
+        lock = json.loads((ROOT / "delivery-contract.lock.json").read_text(encoding="utf-8"))
+        text = (ROOT / "skills" / "write-prd" / "references" / "prd-schema.md").read_text(encoding="utf-8")
+        listed = text[text.index("**The PM lane's decision kinds**"):].split("\n\n")[0].split(":", 1)[1]
+        self.assertEqual(sorted(re.findall(r"`([a-z-]+)`", listed)),
+                         sorted(k for k, v in lock["decision_kinds_lanes"].items() if v == "pm"))
+
+    def test_the_spec_writer_drafts_what_its_questions_target_before_asking(self) -> None:
+        """ask record refuses a target or an [assumed] entry no paper of the item holds yet."""
+        text = (ROOT / "skills" / "write-spec" / "SKILL.md").read_text(encoding="utf-8")
+        before = " ".join(text[text.index("**Decisions inventory"):text.index("5. **Ask**")].split())
+        for said in ("Draft `spec.md`", "`## manifest`", "`decisions`", "`assumptions`", "before the first question"):
+            self.assertIn(said, before)
+
+    def test_the_contract_writer_names_the_rows_its_questions_target(self) -> None:
+        """A contract question targets a review row, and the writer may not read the judge's skill."""
+        def rows(skill: str) -> set[str]:
+            text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            return set(re.findall(r"^\s*\| (I\d [a-z ]+?) \|", text, re.M))
+        self.assertEqual(len(rows("review-contract")), 5)
+        self.assertEqual(rows("write-contract"), rows("review-contract"))
+
     def test_a_role_profile_mounts_the_skills_that_run_on_its_repo_only(self) -> None:
         """meta-pm mounts the PM lane, solution-design the design lanes (by each node's profile), both the shared ops
         skills; a design skill on meta, or a design repo missing one, is refused."""
@@ -318,6 +436,14 @@ class TextTest(unittest.TestCase):
         self.assertEqual(errors, [])
         judged = table.replace("## Outcome\n", "## Outcome (derived, never chosen)\n")
         self.assertEqual(prove_skills.outcome_table(judged), ["needs-input", "pass"])
+
+
+class UndecidedBehaviourTest(unittest.TestCase):
+    def test_the_spec_judge_scores_undecided_behaviour_critical(self):
+        """A spec that leaves what happens open cannot be built as signed: never a should-fix."""
+        for rel in ("skills/review-spec/SKILL.md", "skills/review-spec/references/spec-checks.md"):
+            text = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+            self.assertIn("**Undecided behaviour is `critical`, never `should-fix`.**", text, rel)
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ Findings:
                        whoever is acting; only its owner answers it in person
                        (answered-by: owner)
   untargeted           a question with no meta `targets:` naming the ids it clears (an ASM, an OPQ, a decision
-                       PDC / SLD / SDC, or a rubric row); a review entry's target is its `from`, and an
+                       PDC / SLD / SDC, or a rubric row, or for a task record's `task-scope` question its task); a review entry's target is its `from`, and an
                        intake question (an ops-lane kind: triage) makes the item, so it has none
   bad-target           a target that is none of those, or an id the item's papers in this repo do not define (an
                        answered question of an earlier round is history: its ids may since be closed)
@@ -65,12 +65,15 @@ A decision packet (a gate's `packet` artifact, contract decision_packet) also:
                        above the first question, or a cycle with no entries
   packet-status-drift  the status line differs from what the cycle's entries say
   bad-packet-entry     an entry without `from` (`<artifact> Q<n>`, where it was answered)
-                       or `provisional` (the answer given for the owner)
+                       or `provisional` (the answer given for the owner). One exception: over the cap, the
+                       cycle's first entry, a scope-change with neither
   not-owner-answer     an entry answered or sent back by anyone but its owner
   batched-owner-decision
                        an owner decision (ask: always) that does not hold the packet
                        (blocks: true): only on-fail defaults are accepted together
   roots-not-first      a root decision (decision_packet.roots) after another entry
+  bad-packet-opening   the opening scope-change entry offers more than two options (the recommended smaller
+                       phase, and the full scope)
   packet-over-cap      more owner decisions than decision_packet.cap and the packet does
                        not open with a scope-change question recommending a smaller phase
   send-back-limit      a send-back past decision_packet.send_backs (the way out is the
@@ -180,12 +183,7 @@ def lint(path: Path, review: bool = True) -> list[str]:
         # an answered question of an earlier round is history: its targets were defined when it was recorded,
         # and a later revise may close them (a settled OPQ is replaced everywhere it was cited)
         settled = qid not in current and not pm.blank(fields.get("answer"))
-        errs += target_problems(q, None if settled else known, rows)
-        errs += [f"unregistered-assumed: {qid} rests on {r['fact']!r} [assumed] — name its entry in the lane "
-                 f"paper's assumptions register (`[assumed: ASM-nn]`, references/assumptions.md); an assumed fact "
-                 f"never disappears with the answer" for r in pm.rests_on(fields.get("rests-on", ""))[0]
-                 if r["status"] == "assumed" and not (pm.id_ok("ASM", r["source"])
-                                                      and (register is None or r["source"] in register))]
+        errs += target_problems(q, None if settled else known, rows, own_task(path)) + register_problems(q, register)
         missing = [f for f in pm.contract()["question_fields"] if f not in fields and f not in ("kind", "answered-by")]
         if missing:
             errs.append(f"short-question: {qid} lacks {', '.join(missing)}")
@@ -300,10 +298,16 @@ def current_round(blocks: list[dict]) -> set[str]:
     return run
 
 
-def target_problems(q: dict, known: set[str] | None, rows: set[str]) -> list[str]:
+def own_task(path: Path) -> str | None:
+    """The task a task record's questions are about ({task} of its path), else None."""
+    return pm.path_slots(path).get("task") if pm.artifact_at(path) == "task-record" else None
+
+
+def target_problems(q: dict, known: set[str] | None, rows: set[str], task: str | None = None) -> list[str]:
     """Each question names what it clears (`targets:`), and each target is an unknown of the item's papers: an
     assumption register entry, an open question, a decision, or a rubric row (references/question-message.md
-    § Targets). A review entry (`from: review <check> <ref>`) is targeted by its `from`."""
+    § Targets). A review entry (`from: review <check> <ref>`) is targeted by its `from`; a `task-scope` question
+    in the record of `task` may target that task, the one thing it clears."""
     qid, fields = q["id"], q["fields"]
     if pm.REVIEW_FROM.match(str(fields.get("from", ""))) or \
             (pm.decision_kind(str(fields.get("kind") or "")) or {}).get("lane") == "ops":
@@ -315,7 +319,7 @@ def target_problems(q: dict, known: set[str] | None, rows: set[str]) -> list[str
     errs = []
     for t in got:
         kind = t.split("-", 1)[0] if "-" in t else ""
-        if t in rows:
+        if t in rows or (t == task and fields.get("kind") == "task-scope"):
             continue
         if kind not in pm.TARGET_KINDS:
             errs.append(f"bad-target: {qid} targets {t}, which is not an assumption, open question, decision or "
@@ -323,6 +327,16 @@ def target_problems(q: dict, known: set[str] | None, rows: set[str]) -> list[str
         elif known is not None and t not in known:
             errs.append(f"bad-target: {qid} targets {t}, which the item's papers do not define")
     return errs
+
+
+def register_problems(q: dict, register: set[str] | None) -> list[str]:
+    """Each rests-on fact marked `[assumed]` names its entry in the lane paper's assumptions register (register
+    None: a log at no contract path, so only the id's shape is checked)."""
+    return [f"unregistered-assumed: {q['id']} rests on {r['fact']!r} [assumed] — name its entry in the lane "
+            f"paper's assumptions register (`[assumed: ASM-nn]`, references/assumptions.md); an assumed fact "
+            f"never disappears with the answer" for r in pm.rests_on(q["fields"].get("rests-on", ""))[0]
+            if r["status"] == "assumed" and not (pm.id_ok("ASM", r["source"])
+                                                 and (register is None or r["source"] in register))]
 
 
 def resolved_before_promote(path: Path, text: str, blocks: list[dict], g: dict) -> list[str]:

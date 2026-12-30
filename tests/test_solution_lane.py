@@ -211,6 +211,17 @@ class LaneFixture(unittest.TestCase):
 
 class Lane(LaneFixture):
 
+    def test_check_solution_on_the_integration_branch_does_not_crash(self):
+        """After the merge the design repo sits on develop; write-solution hands off one of two artifacts, by
+        outcome, and the on-integration warning reads the one its paper is."""
+        from prayog.commands import check
+        git(self.design, "add", "-A")
+        git(self.design, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the solution lane")
+        pm.warnings()
+        check.check_step("write-solution", ID, self.design, kind="initiative")
+        self.assertIn("on-integration: docs/solution/", " ".join(pm.warnings()))
+        self.assertIn(check.check_gate("solution", ID, self.design, "initiative", [])["verdict"], ("PASS", "FAIL"))
+
     def test_the_solution_gate_run_on_the_meta_repo_is_the_wrong_repo(self):
         """The design papers belong to the solution-design repo: the solution gate run against the meta repo is
         refused as the wrong repo; in the design repo it is not."""
@@ -290,6 +301,49 @@ class Lane(LaneFixture):
         self.assertIn("owner-unfolded", self.codes(solution_lint.lint(self.sol())))
         self.sol().write_text(self.sol().read_text().replace('"spikes": []', '"spikes": [], "folded": ["Q1"]'))
         self.assertNotIn("owner-unfolded", self.codes(solution_lint.lint(self.sol())))
+
+    def test_the_resolve_step_names_every_paper_it_changed(self):
+        """/resolve-solution records the review in the promoted solution: its commit and warnings name both."""
+        from prayog.commands import check
+        d = self.design / "docs" / "solution"
+        (d / f"{ID}-decisions.md").write_text(PACKET.format(status="resolved", answer="A — the existing store"))
+        git(self.design, "add", "-A")
+        git(self.design, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "papers")
+        for paper in (self.sol(), d / f"{ID}-decisions.md"):
+            paper.write_text(paper.read_text() + "\n")
+        res = check.check("resolve-solution", ID, self.design)
+        warned = " ".join(w for w in res["warnings"] if w.startswith("uncommitted:"))
+        line = check.commit_first("resolve-solution", ID, self.design)[0]
+        for name in (f"docs/solution/{ID}.md", f"docs/solution/{ID}-decisions.md"):
+            self.assertIn(name, warned)
+            self.assertIn(name, line)
+
+    def next_after_review(self) -> str:
+        review = self.design / "docs" / "solution" / f"{ID}-review.md"
+        return pm.ending(review, "review-solution", ID, stage="promoted")[0]
+
+    def test_the_next_line_names_the_judge_as_its_brief_does(self):
+        """A sub-agent's brief is exactly /review-solution {id}; a stage word after it is refused leaked-brief."""
+        log = self.design / "docs" / "solution" / f"{ID}-decisions.md"
+        log.write_text(PACKET.format(status="resolved", answer="A — the existing store"))
+        line = pm.next_step("resolve-solution", "pass", ID, path=log)[0]
+        self.assertIn(f"/review-solution {ID} in tst-design, in a new chat", line)
+
+    def test_a_folded_solution_reviewed_again_goes_on_to_the_pull_request(self):
+        line = self.next_after_review()
+        self.assertTrue(line.startswith("Next: /commit-workspace in tst-design → /open-pr → "), line)
+        self.assertNotIn("/write-solution", line)
+
+    def test_a_solution_still_to_fold_goes_to_the_fold(self):
+        text = self.sol().read_text()
+        self.sol().write_text(text.replace('"outcome": "folded"', '"outcome": "promoted"'))
+        self.assertIn(f"/write-solution {ID} fold", self.next_after_review())
+        self.sol().write_text(text)          # folded once, but a later answer of the owner is not in it
+        d = self.design / "docs" / "solution"
+        (d / f"{ID}-questions.md").write_text(ENTRY.format(answer="A — the existing store", by="acting") + CHOICE)
+        (d / f"{ID}-decisions.md").write_text(PACKET.format(status="resolved", answer="B — a new store").replace(
+            "- round: 1\n- applies-to: 1\n- from", "- answered-by: owner\n- round: 1\n- applies-to: 1\n- from"))
+        self.assertIn(f"/write-solution {ID} fold", self.next_after_review())
 
     def review(self):
         return self.codes(solution_review_lint.lint(self.design / "docs" / "solution" / f"{ID}-review.md"))
@@ -371,10 +425,13 @@ class Lane(LaneFixture):
         git(self.meta, "add", "-A")   # the PRD gate merged it on meta's integration branch
         git(self.meta, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "prd gate")
         self.assertNotIn("untraced-contract", self.codes(solution_lint.lint(self.sol())))
-        self.contracts[0]["id"] = "CTR-03"
+        self.contracts[0]["id"] = "CTR-02"
         self.write_solution()
         self.assertIn("untraced-contract", self.codes(solution_lint.lint(self.sol())))
-        self.contracts[0]["q"] = "Q1"  # raised to the PRD: the trace gap is on record
+        self.contracts[0]["q"] = "Q1"  # the next id, with the owner's answer behind it
+        log = self.design / "docs" / "solution" / f"{ID}-questions.md"
+        log.write_text(ROLLOUT + "\n## Q1 — t\n\n- question: add CTR-02?\n- kind: scope\n- answer: A\n"
+                                 "- answered-by: owner\n- adds: A=CTR-02\n")
         self.write_solution()
         self.assertNotIn("untraced-contract", self.codes(solution_lint.lint(self.sol())))
 
@@ -505,7 +562,7 @@ class Lane(LaneFixture):
                          (f"docs/solution/{ID}/2.md", True), (f"docs/solution/{ID}-questions.md", True),
                          ("docs/solution/INIT-TST-009/2.md", False),
                          ("../tst-api/docs/spec/INIT-TST-009/spec.md", False), ("docs/solution/INIT-TST-009.md", False),
-                         (".claude/projects/x.jsonl", False), ("../tst-api/prayog-skills/tests/x.py", False)):
+                         (".claude/projects/x.jsonl", False), ("../tst-api/prayog-skills/tests/x.py", True)):   # harness: a warning
             rev.write_text(text.replace('"read": []', '"read": ' + json.dumps([read])))
             self.assertEqual("borrowed-answer" in lint(), not ok, read)
 
@@ -612,6 +669,17 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class NoRivalRecord(unittest.TestCase):
+    def test_a_no_rival_solution_record_may_carry_callouts(self) -> None:
+        """The sources rule asks a callout for every source that is not signed; the record must be able to hold it."""
+        m = {"item": "INIT-TST-001", "candidate": 2, "red_team": {"verdict": "no-rival"}, "read": [],
+             "callouts": [{"source": "impact", "what": "partly read"}]}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "docs" / "solution" / "INIT-TST-001" / "2.md"
+            errs = solution_lint.no_rival(m, "INIT-TST-001", path)
+            self.assertFalse([e for e in errs if "record alone" in e], errs)
+
+
 class ArtifactAt(unittest.TestCase):
     def test_a_path_is_its_most_specific_artifact(self):
         # {id} matches `INIT-TST-001-review` too: the review, questions and packet are never the solution
@@ -635,11 +703,14 @@ class SpecLaneReads(unittest.TestCase):
         from prayog import manifest as pm
         read = ["../hub/docs/solution/INIT-TST-001.md"]
         self.assertEqual(pm.read_scope(read, pm.DESIGN_READS, "INIT-TST-001", design="hub"), [])
+        def out(reads, **places):   # this item's own paper in a folder the scope does not name: a warning
+            pm.warnings()
+            self.assertEqual(pm.read_scope(reads, pm.DESIGN_READS, "INIT-TST-001", **places), [])
+            self.assertIn("read-outside-scope: ", " ".join(pm.warnings()))
         for other in ("other-design", "meta"):
-            self.assertTrue(pm.read_scope([f"../{other}/docs/solution/INIT-TST-001.md"], pm.DESIGN_READS,
-                                          "INIT-TST-001", meta="meta", design="hub"))
-        self.assertTrue(pm.read_scope(read, pm.DESIGN_READS, "INIT-TST-001", meta="hub"))
-        self.assertTrue(pm.read_scope(read, pm.DESIGN_READS, "INIT-TST-001"))
+            out([f"../{other}/docs/solution/INIT-TST-001.md"], meta="meta", design="hub")
+        out(read, meta="hub")
+        out(read)
 
 
 class RepoLayout(unittest.TestCase):
@@ -656,8 +727,11 @@ class RepoLayout(unittest.TestCase):
     def test_a_repos_own_code_is_readable_at_any_depth_but_not_another_items_papers(self):
         self.assertEqual(pm.read_scope(["notify/mail.py", "app/orders/[id]/page.tsx", "docs/grounding/INIT-TST-001/solution.md"],
                                        [], "INIT-TST-001", repo_wide=True), [])
-        for r in ("docs/spec/INIT-TST-002/spec.md", "prayog-skills/bin/prayog check", ".claude/projects/x.jsonl"):
+        for r in ("docs/spec/INIT-TST-002/spec.md", ".claude/projects/x.jsonl"):
             self.assertTrue(pm.read_scope([r], [], "INIT-TST-001", repo_wide=True), r)
+        pm.warnings()
+        self.assertEqual(pm.read_scope(["prayog-skills/bin/prayog check"], [], "INIT-TST-001", repo_wide=True), [])
+        self.assertIn("read-outside-scope: ", " ".join(pm.warnings()))
 
 
 class NoLaneWritesIntoASignedPrd(unittest.TestCase):
@@ -671,5 +745,7 @@ class NoLaneWritesIntoASignedPrd(unittest.TestCase):
         self.assertNotIn("spec-review", pm.source_stages())
         self.assertTrue(pm.read_scope(["../x-web/docs/spec/INIT-TST-001/review.md"], prd_lint.READ_SCOPE,
                                       "INIT-TST-001"))
-        self.assertTrue(pm.read_scope(["../x-api/docs/grounding/INIT-TST-001/questions.md"], prd_lint.READ_SCOPE,
-                                      "INIT-TST-001"))
+        pm.warnings()   # a later lane's question log is no review: listed for the reviewer
+        self.assertEqual(pm.read_scope(["../x-api/docs/grounding/INIT-TST-001/questions.md"], prd_lint.READ_SCOPE,
+                                       "INIT-TST-001"), [])
+        self.assertIn("read-outside-scope: ", " ".join(pm.warnings()))

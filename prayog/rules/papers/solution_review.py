@@ -23,7 +23,7 @@ D6 every PRD contract adopted by its CTR id · D7 compatibility and rollout fit 
 D8 risks and sensitivity points (each risk names the requirement it threatens).
 
 Findings:
-  borrowed-answer     a declared read outside the read scope (another item's papers, the harness, transcripts)
+  borrowed-answer     a forbidden kind of read outside the scope (others warn: read-outside-scope)
   leaked-brief        no judge {mode: new-chat | sub-agent}, or a sub-agent brief carrying more than the fixed one
   no-code-access      no code-access source named (references/code-access.md; contract code_access.sources)
   bad-manifest      missing / invalid manifest or vocabulary
@@ -156,7 +156,7 @@ def lint(path: Path) -> list[str]:
                 or not r.get("why"):
             errs.append(f"bad-risk: a risk is {{from: <SLD-nn | CTR-nn>, threatens: REQ-nn, why}}: {r}")
     errs += pm.code_access_problems(m)
-    errs += pm.design_reads(m, item, SKILL)
+    errs += pm.design_reads(m, item, SKILL, at=path)
     errs += pm.judge_context(m, SKILL, item)
     errs += pm.judge_close(m, ROWS, SKILL, want, stage=stage)
     return list(dict.fromkeys(errs))

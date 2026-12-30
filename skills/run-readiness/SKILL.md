@@ -225,9 +225,23 @@ its lock (`prayog-skills/delivery-contract.yaml`,
 `delivery-contract.lock.json`) and the PRD schema
 (`prayog-skills/skills/write-prd/references/prd-schema.md`). Never other
 initiatives' readiness papers or outlines, another skill's files, chat and
-agent transcripts, or the skills repo's `tests/` (`borrowed-answer`). Run the
+agent transcripts, or the skills repo's `tests/`
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Run the
 validators; do not read their source to learn a format — the shapes are in
 this skill. Declare every file read in manifest `read`.
+
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog lint prd` lists on the
+paper under review, answer in one line: did the read influence the work? Put
+the line in the report, above its manifest. "Yes" is a blocking finding: the
+row it bears on fails.
+
+The same for `prayog lint outline` on the outline, above the same manifest.
+
+A warning on your own report (`prayog lint readiness`) is not yours to answer: put it in your
+end-of-run reply; the prd gate's decider answers it on the gate's pull request.
 
 ## Next step
 

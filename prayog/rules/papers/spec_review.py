@@ -17,6 +17,9 @@ Findings:
   bad-severity      a FAIL without should-fix / critical, a PASS / N/A with one,
                     or an S1 / S7 / S10 FAIL that is not critical (S1 and S7
                     leave a REQ unprovable; S10 is the product boundary)
+  bad-manifest      also: an S10 FAIL without its cause — `spec` (the spec added the choice: findings, back to
+                    /write-spec) or `prd` (the signed PRD is wrong: stop, the PRD is rejected)
+  unacceptable-row  an S10 FAIL accepted at the loop's cap: the product boundary is never an accepted risk
   unscored-decision S4 does not cover every spec decision
   round-mismatch    the review, spec and test cases are not on the same round
   lost-history      the ledger does not keep every earlier round
@@ -33,7 +36,7 @@ Findings:
   unnumbered-reasons / unanchored-reason
                     reasons without id and text, or citing no row
   bad-handoff       handoff does not match the outcome and the workflow
-  borrowed-answer   a declared read outside the read scope
+  borrowed-answer   a forbidden kind of read outside the scope (others warn: read-outside-scope)
 Exit 0 when clean, 1 otherwise. Stdlib only.
 """
 from __future__ import annotations
@@ -50,6 +53,7 @@ SECTIONS = ("summary", "rows", "recommendation", "manifest")
 ROWS = pm.check_rows("S")
 CRITICAL_WHY = {"S1": "a REQ is not built or tested as written", "S7": "a wave cannot prove its REQs",
                 "S10": "a product decision made by engineering"}
+S10_CAUSES = ("spec", "prd")
 FIXED_READS = ["../{meta}/docs/prd/{own}.md"]  # inside the repo: anything but another item's papers (pm.read_scope)
 
 
@@ -75,7 +79,7 @@ def lint(path: Path) -> list[str]:
     lint_errs += tests_lint.lint(cases) if cases.is_file() else [f"unspecified: no docs/spec/{own}/test-cases.md"]
 
     rows = m.get("rows") if isinstance(m.get("rows"), dict) else {}
-    s10_fail = critical = False
+    prd_rejected = critical = False
     for rid in ROWS:
         row = rows.get(rid)
         if not isinstance(row, dict) or row.get("verdict") not in pm.vocab("row_verdict"):
@@ -86,10 +90,14 @@ def lint(path: Path) -> list[str]:
             errs.append(f"bad-severity: {rid} {v} with severity {sev!r}")
         if rid in ("S1", "S7", "S10") and v == "FAIL" and sev != "critical":
             errs.append(f"bad-severity: an {rid} FAIL is always critical ({CRITICAL_WHY[rid]})")
-        s10_fail |= rid == "S10" and v == "FAIL"
+        if rid == "S10" and v == "FAIL":
+            if row.get("cause") not in S10_CAUSES:
+                errs.append(f"bad-manifest: an S10 FAIL records its cause ({' | '.join(S10_CAUSES)}): spec — the "
+                            f"spec added the choice; prd — the signed PRD is wrong")
+            prd_rejected = row.get("cause") != "spec"   # an unnamed cause is not read as the milder one
         critical |= v == "FAIL" and sev == "critical"
-        in_scope = isinstance(src, str) and pm.read_scope([src], scope, own, repo_wide=True, meta=meta,
-                                                                design=design) == []
+        in_scope = isinstance(src, str) and pm.in_read_scope(src, scope, own, repo_wide=True, meta=meta,
+                                                          design=design)
         body = (repo / src).read_text(encoding="utf-8", errors="replace") \
             if in_scope and ".." not in Path(src).parts and (repo / src).is_file() else None
         if pm.blank(quote) or body is None or squash(quote) not in squash(body):
@@ -122,7 +130,7 @@ def lint(path: Path) -> list[str]:
             elif c["status"] == "still-open" and (rows.get(f) or {}).get("verdict") != "FAIL":
                 errs.append(f"dropped-finding: {f} is carried still-open but this round scores it "
                             f"{(rows.get(f) or {}).get('verdict')}")
-    need = "stop" if s10_fail else "findings" if critical or lint_errs else "pass"   # S10: the PRD is rejected
+    need = "stop" if prd_rejected else "findings" if critical or lint_errs else "pass"
     answered = {b["id"]: b["fields"] for b in pm.question_blocks((repo / "docs/spec" / own / "questions.md").read_text(
         encoding="utf-8")) if b["fields"].get("answer")} if (repo / "docs/spec" / own / "questions.md").is_file() else {}
     open_critical = [rid for rid in ROWS if isinstance(rows.get(rid), dict) and rows[rid].get("verdict") == "FAIL"
@@ -132,6 +140,9 @@ def lint(path: Path) -> list[str]:
     errs += eerrs
     if choice:
         need = {"accept": "pass", "extend": "findings", "upstream": "stop", "stop": "stop"}[choice]
+        if choice == "accept" and "S10" in open_critical:
+            errs.append("unacceptable-row: S10 is the product boundary and is never accepted as a risk — a spec "
+                        "cause goes back to /write-spec, a prd cause rejects the PRD")
         if choice == "accept" and lint_errs:
             errs.append(f"lint-overruled: a lint finding cannot be accepted as a risk ({lint_errs[0]})")
         if choice == "accept":  # the accepted rows outlive this review in the spec's callouts
@@ -148,7 +159,7 @@ def lint(path: Path) -> list[str]:
             errs.append(f"lint-overruled: recommend pass while the package fails lint ({lint_errs[0]})")
         elif action != need:
             errs.append(f"wrong-next-step: recommend {action}; the rows require {need} "
-                        f"(S10 fail: {s10_fail}, critical fail: {critical}, lint findings: {len(lint_errs)})")
+                        f"(S10 prd cause: {prd_rejected}, critical fail: {critical}, lint findings: {len(lint_errs)})")
         errs += pm.check_handoff(m, SKILL, pm.handoff_outcome("review_outcome", action))
     reasons = rec.get("reasons")
     if not isinstance(reasons, list) or not reasons or any(
@@ -157,7 +168,8 @@ def lint(path: Path) -> list[str]:
     else:
         errs += [f"unanchored-reason: reason {r.get('id')} names no rows (rows: [S1, …])"
                  for r in reasons if not (r.get("rows") and set(map(str, r["rows"])) <= set(ROWS)) and not lint_errs]
-    errs += pm.read_scope(m.get("read"), scope, own, SKILL, repo_wide=True, meta=meta, design=design)
+    errs += pm.read_scope(m.get("read"), scope, own, SKILL, repo_wide=True, meta=meta, design=design,
+                          at=path)
     return list(dict.fromkeys(errs))
 
 

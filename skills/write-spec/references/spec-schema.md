@@ -46,6 +46,7 @@ from **this** PRD, this grounding and this repo.
 | Key | Rule |
 |---|---|
 | `round` | 1 on the first draft; bumped by each revision after review findings (`references/escalation.md`) |
+| `folded` | (optional) the ids of the owner's change requests applied: each review entry `from: review change-request <ref>` (`comment-unfolded`) |
 | `grounding` | the grounding report: verdict `in`, outcome `pass` (`ungrounded-solution`) |
 | `behaviour[]`, `acceptance[]` | ids defined in their sections; every in-scope REQ has at least one of each (`untraced-req`); `proof` names how each is shown to hold |
 | `interfaces[]` | one per grounding contract with role `provider` or `consumer` (`missing-interface`) |
@@ -95,7 +96,7 @@ Written as **JSON** (JSON is valid YAML), so stdlib tools read it:
 | `estimate` | (optional) this repo's work, best effort, `prayog-skills/references/manifest-core.md` § Shared fields (`malformed-weeks`) |
 | task `id` | `TSK-W{wave}-{nn}`, unique; the ticket key is `{initiative}/{id}` |
 | `implements` | in-scope REQ ids |
-| `files` | `action` is a contract `file_action`; `modify`, `delete` and `inspect` paths exist in this repo or an earlier task creates them (an earlier wave, or listed before it in the same wave); `create` paths do not exist yet (`bad-file-action`) |
+| `files` | `action` is a contract `file_action`; `modify`, `delete` and `inspect` paths exist in this repo or an earlier task creates them (an earlier wave, or listed before it in the same wave); `create` paths do not exist yet (`bad-file-action`). Where a tool generates the name (a migration revision), the **file name** of a `create` path may hold `*`: never a folder, another action, the repository root or a folder of papers or setup (`contracts/` too), and the name is more than `*` and starts with no dot. At build it stands for exactly one new file in that folder, the task's case tests aside |
 | `context` | what the builder loads, and only that: `spec-sections` exist in `spec.md`, `prd-sections` in the PRD, `code-paths` and `adrs` in this repo, or created by this task or an earlier one (`thin-context`) |
 | `assumptions` | (optional; empty when the lane raised none and was handed none) the register: every assumption this paper rests on and every one handed to this lane, in the shape and with the closes `prayog-skills/references/assumptions.md` defines (`bad-register`, `assumption-unregistered`; the spec gate refuses one still open, `assumption-open-at-gate`) |
 | `depends_on` | task ids in this or an earlier wave; no cycles (`bad-dependency`) |

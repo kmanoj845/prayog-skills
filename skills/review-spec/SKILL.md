@@ -27,6 +27,8 @@ Output (contract path, walk-time, dropped at the spec gate):
 
 - **spec-review** → `docs/spec/{id}/review.md`, also posted on the spec pull
   request (evidence off-tree)
+- **spec-decisions** → `docs/spec/{id}/decisions.md`, when something of the lane was answered for the owner
+  (§ Next step)
 
 **Unknowns to knowns.** Every assumption the paper rests on is in its register, closed here or handed to a
 named later lane, as `prayog-skills/references/assumptions.md` defines.
@@ -69,9 +71,11 @@ Follow these steps in order. They are not advice.
 5. **Score S1–S10.** For each row: `PASS`, `FAIL` or `N/A`, a **verbatim
    quote** from a package file that the verdict rests on, and the severity.
    Check each claim against the code and the grounding, not against the
-   spec's own description of itself.
+   spec's own description of itself. **Undecided behaviour is `critical`, never `should-fix`.** A behaviour
+   the package leaves open fails the row it bears on ([references/spec-checks.md](references/spec-checks.md)).
 6. **Recommend** the action the rows derive (§ Next step), with numbered
-   reasons, each citing its row.
+   reasons, each citing its row. At `pass`, write the decision packet (§ Next step,
+   Decision packet).
 7. **At the cap** (contract `steps.review-spec.loop`), when the rows would
    send the spec round again: do not loop; ask the escalation question
    (`prayog-skills/references/question-message.md` § Asking, § Targets) as
@@ -97,7 +101,20 @@ grounding names a contract this repo consumes, the provider repo's
 it: `../<provider>/…` or `<owner>/<provider>:…`). Never other
 initiatives' papers, chat or agent transcripts — including the
 session that wrote this spec — or the skills repo's `tests/`
-(`borrowed-answer`). Declare every file read in the manifest `read` list.
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Declare every file read in the manifest `read` list.
+
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog lint spec` and `prayog lint
+tests` list, answer in one line: did the read influence the work? Put the line
+in the report, above its manifest. "Yes" is a blocking finding: the row it
+bears on fails, `critical`.
+
+The same for `prayog lint ground` on the grounding report.
+
+A warning on your own report (`prayog lint spec-review`) is not yours to answer: put it in your
+end-of-run reply; the spec gate's decider answers it on the gate's pull request.
 
 ## Next step
 
@@ -105,9 +122,16 @@ session that wrote this spec — or the skills repo's `tests/`
 
 | Rows | `recommend.action` | Outcome → next |
 |---|---|---|
-| S10 `FAIL` | `stop` | `failed` — the signed PRD is wrong: stop with "PRD rejected: re-triage" (`prayog-skills/references/stop.md`) |
-| any other `critical` `FAIL` | `findings` | `findings` |
+| S10 `FAIL`, `cause: prd` | `stop` | `failed` — the signed PRD is wrong: stop with "PRD rejected: re-triage" (`prayog-skills/references/stop.md`) |
+| S10 `FAIL`, `cause: spec`, or any other `critical` `FAIL` | `findings` | `findings` |
 | otherwise | `pass` | `pass` → the spec pull request |
+
+**Decision packet.** At `pass`, every owner decision of the spec lane answered for the owner (`acting`,
+`policy`) goes into `docs/spec/{id}/decisions.md`, one entry each
+(`prayog-skills/references/decision-packet.md` § The judge): `python3 prayog-skills/bin/prayog ask record
+docs/spec/{id}/decisions.md --open`, its meta naming `from:` (`spec-questions Q<n>`) and `provisional:` (the
+answer given). Nothing answered for the owner → no packet. Never answer an entry: the owner does, at
+`/resolve-spec`, and the spec gate refuses until then (`owner-decisions-unresolved`). Commit it with the review.
 
 ## End of run
 
@@ -143,7 +167,7 @@ path in the brief>"}`: the check rebuilds the brief from `at` and compares the t
 
 | Key | Rule |
 |---|---|
-| `rows` | S1–S10, each with a contract `row_verdict`, a `quote` that occurs verbatim in its `source` file, and a contract `severity`: `none` for `PASS` / `N/A`, `should-fix` or `critical` for `FAIL`; S1, S7 and S10 `FAIL`s are `critical`. S4 `covers` every decision id (`unscored-decision`) |
+| `rows` | S1–S10, each with a contract `row_verdict`, a `quote` that occurs verbatim in its `source` file, and a contract `severity`: `none` for `PASS` / `N/A`, `should-fix` or `critical` for `FAIL`; S1, S7 and S10 `FAIL`s are `critical`; an S10 `FAIL` adds `cause`: `spec` (the spec added the choice beyond the PRD) or `prd` (the signed PRD is wrong), and is never accepted at the cap (`unacceptable-row`). S4 `covers` every decision id (`unscored-decision`) |
 | `recommend` | `action` is a contract `review_action`, as derived; numbered `reasons`, each citing a row |
 | `round`, `history`, `carried` | the round ledger (`escalation.md`): same round as the spec and test cases (`round-mismatch`); every earlier round kept (`lost-history`); every finding of last round carried (`dropped-finding`) |
 | `escalation` | at the cap: `{q, choice, why, accepted?, extra_rounds?}` — `accept` lists every open critical row with its risk (`uncovered-risk`); `extend` once (`second-extension`); the action follows the choice: accept → `pass`, extend → `findings`, upstream (the cause is in the signed PRD) → `stop` with "PRD rejected: re-triage", stop → `stop` |

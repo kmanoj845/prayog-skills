@@ -11,7 +11,8 @@ posts a failure that names the fix (re-apply the setup and land its pull request
 One verdict, `prayog`, from five rules (each a list of what is wrong, each naming its fix):
   routing  the head is a branch kind the base role accepts, its item id matches its kind's format, a task or
            closeout branch merges into its own item's feature branch, and the head meets its containment rule
-           (an integrate head contains the tip of feature/{id}: read through the compare API)
+           (an integrate head contains the tip of feature/{id}: read through the compare API). One head more: the
+           integration branch of the same repo into feature/{id}, for a harness pin sync and nothing else
   labels   each label the head's branch kind requires (policy.json required_labels) is on the pull request and
            was last applied by someone who is not an author of it (authors); a bot counts as a person
   papers   no path the pull request's gate drops (policy.json gates.<gate>.drops) exists at the head
@@ -274,6 +275,7 @@ class Facts:
     label_events: list[dict[str, str]] = field(default_factory=list)  # {event, label, actor} in order
     tips: dict[str, tuple[str, bool]] | None = None   # containment: branch → (tip, contained); None: not read
     present: set[str] | None = None                   # the gate's drop paths that exist at the head; None: not read
+    own_head: bool = False                            # the head branch is in the base's repo (never assumed)
 
 
 def authors(cfg: dict[str, Any], f: Facts) -> set[str]:
@@ -370,8 +372,30 @@ def wanted_drops(cfg: dict[str, Any], head_ref: str, base_ref: str) -> list[str]
 # ── the rules ────────────────────────────────────────────────────────────────
 
 
+HARNESS_PIN = "prayog-skills"   # where a repo mounts the harness: its submodule's path
+FILES_LISTED_MAX = 3000         # GitHub lists no more files of a pull request than this
+
+
+def pin_sync(cfg: dict[str, Any], f: Facts) -> list[str]:
+    """The integration branch into feature/{id}: taken only as a harness pin sync — the harness pin moves, and
+    nothing changes but it and the harness paths. What the file list cannot tell: that the pin moves forward, or that
+    the harness files are the ones that pin renders."""
+    allowed = [str(p).rstrip("/") for p in cfg.get("harness_paths") or []]
+    names = [str(x[k]) for x in f.files for k in ("filename", "previous_filename") if x.get(k)]
+    other = sorted({n for n in names if n != HARNESS_PIN and not any(n.startswith(p + "/") for p in allowed)})
+    why = "is in another repository" if not f.own_head else \
+        f"does not move the {HARNESS_PIN} pin" if HARNESS_PIN not in names else \
+        f"also changes {', '.join(other[:3])}{' …' if len(other) > 3 else ''}" if other else \
+        "lists as many files as GitHub lists at most, so the list may be cut" if len(f.files) >= FILES_LISTED_MAX \
+        else ""
+    return [f"wrong-branch: {f.head_ref} into {f.base_ref} takes only a harness pin sync, and this {why} — "
+            f"open the pull request from a branch {f.base_ref} accepts: {accepted_heads(cfg, 'feature')}"] if why else []
+
+
 def routing(cfg: dict[str, Any], f: Facts) -> list[str]:
     """`wrong-branch: …` (the branch kind, its item id, its item), or the containment rule's own refusal."""
+    if base_role(f.base_ref, cfg) == "feature" and f.head_ref == cfg["branches"].get("integration"):
+        return pin_sync(cfg, f)
     ok, why = branch_name_verdict(f.head_ref, f.base_ref, cfg)
     if ok:
         ok, why = merge_source_verdict(f.head_ref, f.base_ref, cfg, f.tips)

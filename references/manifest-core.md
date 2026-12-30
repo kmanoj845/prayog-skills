@@ -33,11 +33,59 @@ question log, dropped at the prd gate). Anything else is `bad-forge`.
 
 | Key | Rule |
 |---|---|
-| `read` | every file read, within the skill's read scope (`borrowed-answer`); the skill's own package (`prayog-skills/skills/{skill}/…`), `prayog-skills/references/*` and the contract are always in scope — declare them; another skill's package, the skills repo's `tests/` and the validators' source never are |
+| `read` | every file read, within the skill's read scope (`borrowed-answer`); the skill's own package (`prayog-skills/skills/{skill}/…`), `prayog-skills/references/*` and the contract are always in scope — declare them; another skill's package, the skills repo's `tests/` and the validators' source never are (§ Reads outside the scope) |
 | `decisions[]` | `{id, kind, source_stage, q}`. `kind` is a contract `decision_kinds` key; `source_stage` is a contract `manifest.source_stages` key; `q` names the question that settled it |
 | questions | the skill's question log or `questions[]`: each question carries the contract `records.question.fields`, including `applies-to` (the candidate `n`s an answer binds) |
 | `estimate` | (a lane that sizes the work) `{weeks, calendar}`, each part optional and best effort: `weeks` whole weeks, `calendar` an ISO week range written start–end (`2027-W05–2027-W12`). A missing estimate reads "not estimated"; only a malformed one is refused (`malformed-weeks`). The gate summary shows the appetite, every lane's estimate and the actual weeks side by side; nothing compares them, and a mismatch is never refused. The actual weeks are never written: they come from merge dates on the forge |
 | `handoff` | `{stage, outcome}` — `stage` is this skill, `outcome` is what the artifact says. Never `next`: where an outcome leads is the contract's, derived (`bad-handoff`) |
+
+## Reads outside the scope
+
+A declared read outside the step's read scope is refused (`borrowed-answer`)
+only when it is another item's paper, another task's record, a review file (a
+review, a readiness report or an evaluation), a saved copy of an earlier run's
+output (under a `_compare/` folder), a chat transcript (a sub-agent's too),
+another agent chat store, or an agent's memory or plan note, however the path
+is spelled. So is a folder or wildcard over a repo's `.claude/` that could take
+in memory, transcripts or plan notes, and one that reaches into or above
+`docs/` or `contracts/` where records, reviews or another item's papers can
+lie, this item's own included, or above or outside the repo (`$HOME`, `/home`,
+a temporary session folder), unless it is exactly a pattern the scope names.
+An absolute path into this repo or a clone beside it is judged as the relative
+one. A wildcard that names only file types no paper or transcript has
+(`**/*.py`, `*.{ts,tsx}`) takes in no paper, and a `docs/` or `contracts/`
+folder inside installed dependencies or build output (`node_modules`, `.venv`,
+`.next`, `dist` and the like) holds none. A sub-agent's transcript and a saved
+command output share a temporary `tasks/` folder, and a path does not say
+reliably which is which or whose session it is: every `tasks/*.output` there
+is refused.
+Any other read outside the scope (a saved copy of your own command
+output under `tool-results/`, a `CLAUDE.md`, one named file under `.claude/`
+such as another skill's `SKILL.md`) is a warning
+(`read-outside-scope`): the check passes and lists it, and it is answered as
+below. Read only what the scope names all the same.
+
+| Paper (`prayog lint …`) | Who answers its warnings |
+|---|---|
+| `outline` | `/run-readiness` |
+| `prd` | `/run-readiness` (and `/evaluate-prd` for the candidates it compares) |
+| `impact` | `/review-solution` |
+| `solution` | `/review-solution` (and `/evaluate-solution` for the candidates, a no-rival record too) |
+| `contract` | `/review-contract` |
+| `ground` | `/review-spec` |
+| `spec` | `/review-spec` |
+| `tests` | `/review-spec` |
+| `task` | `/review-change` |
+| `readiness` | the prd gate's decider |
+| `evaluate` | the prd gate's decider |
+| `evaluate-solution` | the solution gate's decider |
+| `solution-review` | the solution gate's decider |
+| `contract-review` | the contract gate's decider |
+| `spec-review` | the spec gate's decider |
+
+A judge never answers for its own report: it puts those warnings in its
+end-of-run reply, and the gate's decider answers each on the gate's pull
+request before approving.
 
 ## Decision ownership
 

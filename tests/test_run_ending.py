@@ -33,7 +33,7 @@ class RunEndingTest(unittest.TestCase):
         self.assertNotIn("Next:", out)
 
     def test_no_ending_on_failure(self) -> None:
-        out = run("lint", "readiness", str(FIX / "readiness" / "bad-borrowed" / "docs" / "readiness" / "INIT-FX-030" / "report.md"))
+        out = run("lint", "readiness", str(FIX / "readiness" / "bad-missing-row" / "docs" / "readiness" / "INIT-FX-030" / "report.md"))
         self.assertIn("FAIL", out)
         self.assertNotIn("Next:", out)
 

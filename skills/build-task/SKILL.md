@@ -94,7 +94,10 @@ Follow these steps in order. They are not advice.
 7. **A test for each case.** For each case that covers the task, write its
    test where the repo keeps its tests, named with the case id, asserting the
    case's `then` at its boundary. Show it can fail without the behaviour —
-   seeing it fail before the code is one way. A test you could not see fail
+   seeing it fail before the code is one way. Then put the case's fault in (`fault` in the test cases), see the test
+   fail, take the fault out and record it (`fault` in the case's `cases[]`
+   entry). A test that stays green with the fault in is wrong: fix the test,
+   never the fault. A test you could not see fail
    (an earlier task already meets the case; it runs on a rig or a schedule
    you do not have) is recorded honestly: `"failed-first": false` and a `why`
    saying how it is known it can fail, in its `cases[]` entry. Never change a case to fit
@@ -103,7 +106,8 @@ Follow these steps in order. They are not advice.
 8. **Build** until the tests pass, touching only the task's declared files
    (the case tests are always in scope). Load only the task's `context`.
    - A file outside the declared files is a `task-scope` question (you may
-     propose it; record the answer as a deviation with its `files`).
+     propose it; record the answer as a deviation with its `files`). When it
+     clears no other named unknown, its `targets:` is this task's id.
    - A change the spec does not allow is a `spec-change` escalation, a
      dependency you cannot build past is `blocked`, a different kind of work
      is `reclassify`: stop (§ Stop). Escalations are never deviations.
@@ -133,6 +137,8 @@ Follow these steps in order. They are not advice.
 verified the change says so, attributably, on the current head. prayog does
 not check how they verified.
 
+- **Adding it:** when the forge command that edits a pull request fails, use
+  "Add a label to a pull request" in `prayog-skills/references/forge-reads.md`.
 - **Who may verify:** anyone who is not an author of the task pull request
   (the opener or any commit author; `independence`), a person or an agent
   alike. The builder never verifies the task it built.
@@ -187,7 +193,9 @@ only: a source module outside the task's files and `code-paths` is out of
 scope even to build a test client; when a case needs one, ask a task-scope
 question so the spec's `context.code-paths` names it. Never another task's
 record, other items' specs, chat or agent transcripts, or the skills repo's
-`tests/` (`borrowed-answer`). Run the validators; do not read their source. Declare
+`tests/`
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Run the validators; do not read their source. Declare
 every file read in the record's `read` list.
 
 ### Question message

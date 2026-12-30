@@ -202,7 +202,8 @@ own candidates and readiness papers, and `.prayog/service-catalog*.yaml`.
 Another initiative's candidate may be read only to name a conflict in
 `non-goals`. Never other initiatives' outlines or readiness papers,
 chat and agent transcripts, or the skills repo's `tests/`
-(`borrowed-answer`). Run the validators; do not read their source to learn
+(`borrowed-answer` or `read-outside-scope`:
+`prayog-skills/references/manifest-core.md` § Reads outside the scope). Run the validators; do not read their source to learn
 a format — the shapes are in [references/prd-schema.md](references/prd-schema.md). Declare
 every file read in the manifest `read` list.
 

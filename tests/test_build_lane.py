@@ -54,7 +54,7 @@ ESCALATION = """
 - round: 1
 - applies-to: 1
 {by}"""
-from support import codes  # noqa: E402
+from support import codes, read_warnings  # noqa: E402
 from prayog.rules.papers import spec as spec_lint
 SPEC = ROOT / "tests" / "fixtures" / "spec-lane" / "base"
 FX_ID = "INIT-FX-030"
@@ -211,9 +211,11 @@ class TaskLintTest(Base):
         self.assertEqual(task_lint.earlier_creates(self.repo, ID, "TSK-W1-02"), ["src/api/suggest.py"])
         self.assertEqual(task_lint.earlier_creates(self.repo, ID, "TSK-W2-01"), ["src/api/cache.py", "src/api/suggest.py"])
         self.assertEqual(task_lint.earlier_creates(self.repo, ID, "TSK-W1-01"), [])
-        # TSK-W1-01 has no earlier task: reading what a later task creates is borrowed
+        # TSK-W1-01 has no earlier task: reading what a later task creates is a warning
         self.edit_manifest(lambda m: m["read"].append("src/api/cache.py"))
-        self.assertIn("borrowed-answer", codes(task_lint.lint(self.record())))
+        read_warnings()
+        self.assertNotIn("borrowed-answer", codes(task_lint.lint(self.record())))
+        self.assertIn("'src/api/cache.py'", " ".join(read_warnings()))
 
     def test_a_later_task_reads_an_earlier_tasks_file(self) -> None:
         # TSK-W1-02 depends on TSK-W1-01, which creates src/api/suggest.py: in its read scope without a code-path
@@ -425,7 +427,8 @@ class TaskGateTest(Base):
         facts["labels"] = []
         facts["labelEvents"].append({"event": "unlabeled", "label": "task/verified",
                                      "actor": "github-actions[bot]", "created_at": "2026-12-07T11:00:05Z"})
-        self.assertEqual(codes(self.gate(facts)), {"missing-label"})  # the prayog check removed it on the push
+        # the prayog check removed it on the push, and the change review is of the head before the push
+        self.assertEqual(codes(self.gate(facts)), {"missing-label", "stale-review"})
 
     def test_reverified_after_push_passes(self) -> None:
         facts = copy.deepcopy(HAPPY)
@@ -437,7 +440,7 @@ class TaskGateTest(Base):
                                  {"event": "labeled", "label": "task/verified", "actor": "qa-b",
                                   "created_at": "2026-12-07T11:30:00Z"}]
         facts["reviews"].append({"author": {"login": "rev-d"}, "state": "APPROVED", "commit": {"oid": "4" * 40}})
-        self.assertEqual(self.gate(facts), [])
+        self.assertEqual(codes(self.gate(facts)), {"stale-review"})  # the label holds; the change review does not
 
     def test_record_is_read_at_the_pr_head_not_the_checkout(self) -> None:
         """run from another task's checkout, task_gate reads the record at the PR's headRefOid."""
@@ -456,12 +459,104 @@ class TaskGateTest(Base):
         facts["reviews"] = [dict(r, commit={"oid": head}) for r in facts["reviews"]]
         found = self.gate(facts)
         self.assertNotIn("missing-task-record", codes(found), found)
-        self.assertEqual(found, [])
+        self.assertEqual(codes(found), {"stale-review"}, found)  # the fixture's review names another head
         # the head lacks the record: refused, naming the head, wherever it runs from
         run("switch", "-q", "initiative/INIT-SHOP-012-TSK-W1-01")
         facts["headRefOid"] = run("rev-parse", "initiative/INIT-SHOP-012-TSK-W1-02").stdout.strip()
         found = self.gate(facts)
         self.assertIn("missing-task-record", codes(found))
+
+    def test_a_review_of_an_older_head_is_refused(self) -> None:
+        """The review file names the head it reviewed; a later push makes it stale, unless all it adds is that
+        review file. A stale review refuses the gate."""
+        run = lambda *a: subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
+                                         "user.email=t@example.com", *a], capture_output=True, text=True, check=True)
+        head = lambda: run("rev-parse", "HEAD").stdout.strip()
+        rec = self.repo / REC
+        recorded = (task_lint.pm.manifest(rec.read_text(encoding="utf-8"))[0] or {})["commits"]
+        review = rec.parent.parent / "reviews" / rec.name
+        facts = copy.deepcopy(HAPPY)
+        pushed = [dict(c, oid=o) for c, o in zip(facts["commits"] * 2, recorded)]
+
+        def refused() -> list[str]:
+            facts["headRefOid"] = head()
+            pushed.append(dict(pushed[0], oid=head()))
+            facts["commits"] = pushed
+            facts["reviews"] = [dict(r, commit={"oid": head()}) for r in facts["reviews"]]
+            found = self.gate(facts)
+            self.assertEqual([f for f in found if not f.startswith("stale-review: ")], [])
+            return found
+
+        text = review.read_text(encoding="utf-8")
+        review.unlink()
+        run("init", "-q", "-b", "initiative/INIT-SHOP-012-TSK-W1-01")
+        run("add", "."); run("commit", "-qm", "the task")
+        self.assertEqual(refused(), [])   # no review file: nothing to report
+        review.write_text(text.replace("2" * 40, head()), encoding="utf-8")
+        run("add", "."); run("commit", "-qm", "the review")
+        self.assertEqual(refused(), [])   # only the review file was pushed after the reviewed head
+        (self.repo / "later.py").write_text("x = 1\n", encoding="utf-8")
+        run("add", "."); run("commit", "-qm", "new code")
+        self.assertEqual(len(refused()), 1)
+        # changing the review file again does not make the new code reviewed
+        review.write_text(review.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        run("add", "."); run("commit", "-qm", "the review file, touched")
+        self.assertEqual(len(refused()), 1)
+
+    def history(self):
+        """The fixture as a git checkout without a review file; (run git, commit all and give the gate's facts)."""
+        run = lambda *a: subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
+                                         "user.email=t@example.com", *a], capture_output=True, text=True, check=True)
+        recorded = (task_lint.pm.manifest((self.repo / REC).read_text(encoding="utf-8"))[0] or {})["commits"]
+        review = self.repo / REC.replace("/tasks/", "/reviews/")
+        text = review.read_text(encoding="utf-8")
+        review.unlink()
+        run("init", "-q", "-b", "initiative/INIT-SHOP-012-TSK-W1-01")
+        run("add", "."); run("commit", "-qm", "the task")
+
+        def facts(message: str = "") -> dict:
+            if message:
+                run("add", "-A"); run("commit", "-qm", message)
+            head = run("rev-parse", "HEAD").stdout.strip()
+            out = copy.deepcopy(HAPPY)
+            out["headRefOid"] = head
+            out["commits"] = [dict(c, oid=o) for c, o in zip(out["commits"] * 2, [*recorded, head])]
+            out["reviews"] = [dict(r, commit={"oid": head}) for r in out["reviews"]]
+            return out
+        return review, text, facts
+
+    def test_deleting_the_review_file_does_not_clear_the_block(self) -> None:
+        review, text, facts = self.history()
+        self.assertNotIn("stale-review", codes(self.gate(facts())))
+        review.write_text(text, encoding="utf-8")
+        facts("the review")
+        review.unlink()
+        found = self.gate(facts("the review file, deleted"))
+        self.assertIn("stale-review", codes(found), found)
+
+    def test_a_posted_review_without_its_file_is_refused(self) -> None:
+        """A rewritten history leaves no commit of the file; the review posted on the pull request remains."""
+        _, _, facts = self.history()
+        body = "Findings.\n\n```yaml\nreview-change:\n  item: INIT-SHOP-012\n  task: {}\n  head: abcdef1\n```\n"
+        posted = lambda task: {"author": {"login": "rev-d"}, "state": "COMMENTED", "body": body.format(task)}  # noqa: E731
+        got = facts()
+        got["reviews"].append(posted("TSK-W1-02"))
+        self.assertNotIn("stale-review", codes(self.gate(got)))
+        got["reviews"].append(posted("TSK-W1-01"))
+        self.assertIn("stale-review", codes(self.gate(got)))
+
+    def test_a_clone_that_cannot_say_whether_a_review_existed_is_refused(self) -> None:
+        review, text, facts = self.history()
+        review.write_text(text, encoding="utf-8")
+        facts("the review")
+        review.unlink()
+        got = facts("the review file, deleted")
+        clone = self.tmp / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", self.repo.as_uri(), str(clone)], check=True,
+                       capture_output=True)
+        self.repo = clone   # no forge to ask: the fixture has no remote on one
+        found = self.gate(got)
+        self.assertIn("stale-review", codes(found), found)
 
     def test_author_who_verifies_is_refused(self) -> None:
         facts = copy.deepcopy(HAPPY)

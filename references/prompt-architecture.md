@@ -175,7 +175,7 @@ from the merged solution pull request and writes a read-only snapshot,
 `docs/grounding/{id}/solution.md`; every later step grounds on that snapshot, and reads the PRD
 on meta. The repo's
 ADR folder (`adr_dir`) comes from its profile through the lock; its tests live where the team keeps them; its code is read
-anywhere in the repo, never another item's papers or the harness (`borrowed-answer`).
+anywhere in the repo, never another item's papers or the harness (`manifest-core.md` § Reads outside the scope).
 Engineering decisions stay in the lane: only items routed `product` or
 `domain` go to the PM. ADRs follow MADR 4.0
 (`skills/write-spec/references/adr.md`).

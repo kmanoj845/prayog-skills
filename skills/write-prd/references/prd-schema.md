@@ -136,6 +136,8 @@ Decisions and the id graph only — never REQ text.
 | `challenge.C*` | `settled` / `asked` / `parked` (carried from the outline) |
 | `promote` | `null` on a candidate. On the live PRD: `{"q", "chosen_n", "why"}` — copied from the evaluation's `promote_decision` (`docs/readiness/{id}/evaluation.md`, the PM's answer to the promote question; `promote-mismatch`, and `promote-unasked` when this pass's evaluation records none) |
 
+**The PM lane's decision kinds** (contract `decision_kinds`, lane `pm`): `shape`, `exposure`, `data-flow`, `adjacent-change`, `success`, `promote`, `assumption`, `problem-evidence`, `domain-state`, `budget`, `scope-change`, `prd-escalation`, `user-visible`, `scope`, `reclassify`.
+
 ## Supersede
 
 A PRD that replaces another sets `supersedes` in frontmatter and manifest and

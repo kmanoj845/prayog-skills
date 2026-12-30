@@ -22,11 +22,17 @@ class ReadScope(unittest.TestCase):
                                 "prayog-skills/skills/run-readiness/references/checks.md",
                                 "prayog-skills/skills/write-prd/references/prd-schema.md"]), [])
 
-    def test_another_skills_package_is_borrowed(self):
+    def test_another_items_report_is_borrowed(self):
+        read = "docs/readiness/INIT-FX-031/report.md"
+        self.assertTrue(scope([read])[0].startswith("borrowed-answer"), read)
+
+    def test_another_skills_package_is_a_warning(self):
         for read in ("prayog-skills/skills/write-prd/SKILL.md", "prayog-skills/skills/write-outline/SKILL.md",
-                     "prayog-skills/tests/test_check.py", "docs/readiness/INIT-FX-031/report.md"):
+                     "prayog-skills/tests/test_check.py"):
             with self.subTest(read):
-                self.assertTrue(scope([read])[0].startswith("borrowed-answer"), read)
+                pm.warnings()
+                self.assertEqual(scope([read]), [])
+                self.assertIn("read-outside-scope: ", " ".join(pm.warnings()))
 
 
 if __name__ == "__main__":

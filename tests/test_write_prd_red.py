@@ -60,6 +60,12 @@ class CandidateTwo(unittest.TestCase):
         edit(c2, lambda m: m.pop("red_team"))
         self.assertTrue(any(e.startswith("bad-manifest: candidate 2 needs red_team") for e in prd_lint.lint(c2)))
 
+    def test_the_no_rival_record_may_carry_callouts(self) -> None:
+        """The sources rule asks a callout for every source that is not signed; the record must be able to hold it."""
+        c2 = self.copy(NO_RIVAL)
+        edit(c2, lambda m: m.update(callouts=[{"source": "outline", "what": "partly read", "effect": "none"}]))
+        self.assertEqual(prd_lint.lint(c2), [])
+
     def test_the_no_rival_record_carries_nothing_else(self) -> None:
         c2 = self.copy(NO_RIVAL)
         edit(c2, lambda m: m.update(decisions=[]))

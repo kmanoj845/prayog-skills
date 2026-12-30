@@ -10,7 +10,10 @@ runs questions_lint on the log.
 
   prayog ask check [LOG] < body.md         (before asking: the body alone, as the
                                          person will read it — the same checks
-                                         record runs; nothing is written)
+                                         record runs; with a LOG, also its kind,
+                                         its `(targets: …)` in the heading and
+                                         its [assumed: ASM-nn] entries against
+                                         the item's papers; nothing is written)
   prayog ask record LOG < answered.md
   prayog ask record LOG --open < asked.md   (a pause: the question was asked and
                                          not yet answered; the meta block has
@@ -22,6 +25,10 @@ Recording is all or nothing for the question recorded: the new log is checked wh
 (prayog lint questions); a finding on this question leaves the log unchanged. A
 finding the log already had elsewhere does not stop the record: it is reported
 after it, and the exit is 1 until the log is clean.
+
+An entry already in the log is answered or amended where it stands, though later
+rounds follow it; a new question is never added behind them. In any round, an
+owner's answer is replaced only with `answered-by: owner`, never reopened.
 
 A pause records each open question with an empty answer (--open). The next
 run asks it again in chat, one question per turn, and records the answer the
@@ -50,6 +57,8 @@ The meta block, after the body:
   closes: A=confirmed, B=refuted, C=accepted-risk
                               (an `assumption` question: what each option
                                closes the assumption as; written on each option)
+  adds: A=CTR-02              (a question whether the design adds a contract the
+                              PRD does not name: the ids each option adds)
   brought-by: <party>, by <when>   (the owner brings this answer from an outside
                                party: the answer is the working one until then,
                                and the question waits in the decision packet)
@@ -189,6 +198,17 @@ def cell(text) -> str:
     return " ".join(str(text).split()).replace("|", "/")
 
 
+def letterless(q: dict) -> list[str]:
+    """An answer that is an option's text without its letter reads as the owner's own words: changed, or misfits."""
+    plain = lambda t: cell(t).strip(" .*`").lower()  # noqa: E731
+    said = plain(q.get("answer", ""))
+    for o in q.get("options") or []:
+        if said and said == plain(o.get("text", "")):
+            return [f"missing-letter: the answer repeats option {o['id']}'s text without its letter, so it would read "
+                    f"as the person's own words — write `answer: {o['id']} — {cell(o.get('text', ''))}`"]
+    return []
+
+
 HEAD = re.compile(r"^##\s+Q(\d+)\s+of\s+(\d+)\s+[—–-]\s+(.+?)(?:\s+\(targets:\s*([^)]*)\))?\s*$", re.M)
 # `## Q{id} — {title} · round {r}, {i} of {k} (targets: …)`
 ROUND_HEAD = re.compile(r"^##\s+Q(\d+)\s+[—–-]\s+(.+?)\s+·\s+round\s+(\d+),\s+(\d+)\s+of\s+(\d+)"
@@ -273,6 +293,19 @@ def option_closes(q: dict) -> dict[str, str]:
             if k.strip() and v.strip()}
 
 
+def taken_as(q: dict) -> str:
+    """The line that shows the person how their answer is read, '' while there is none."""
+    answer = cell(q.get("answer", ""))
+    if pm.blank(answer):
+        return ""
+    letter = pm.chosen_option(answer)
+    if not letter:
+        return "the answer is taken as your own words: it chooses no option"
+    text = next((cell(o.get("text", "")) for o in q.get("options") or [] if o.get("id") == letter), "")
+    return f"the answer is taken as option {letter}" + (f" ({text})" if text else "") + \
+        " — if that is not what you meant, say so and the question is amended"
+
+
 def persisted(q: dict, n: int) -> str:
     closes = option_closes(q)
     opts = pm.options_table([{"id": o["id"], "text": cell(o.get("text", "")), "pros": cell(o.get("pros", "")),
@@ -300,6 +333,54 @@ def persisted(q: dict, n: int) -> str:
 {by}- round: {q['round']}
 - applies-to: {q['applies-to']}
 {extra}"""
+
+
+def misplaced(rnd: int, n: int, others: list[dict]) -> list[str]:
+    """Why Q<n> cannot be of round `rnd` beside the log's other questions: none before it is of a later round,
+    and none after it of an earlier one."""
+    before, after = [], []
+    for b in others:
+        m = re.match(r"\d+", str(b["fields"].get("round", "")))
+        if m:
+            (before if int(b["id"][1:]) < n else after).append(int(m.group(0)))
+    bound = max(before) if before and rnd < max(before) else min(after) if after and rnd > min(after) else None
+    return [] if bound is None else [f"bad-numbering: round {rnd} {'after' if rnd < bound else 'before'} round "
+                                     f"{bound} in this log; rounds only go up (the round is the report's current "
+                                     f"round)"]
+
+
+def owner_problems(q: dict, held: str) -> list[str]:
+    """An owner's answer (or send-back) is replaced only by the owner's, in any round. An entry naming nobody is
+    the owner's (pm.lane_answers), so it is replaced by one naming the owner or, as before, nobody."""
+    was = pm.question_blocks(held)[0]
+    f = was["fields"]
+    if pm.blank(f.get("answer")) and pm.blank(f.get("send-back")):
+        return []   # nothing answered yet
+    by = str(f.get("answered-by") or "").strip()
+    allowed = {"owner"} if by == "owner" else {"owner", ""} if not by else None
+    given = not (pm.blank(str(q.get("answer", ""))) and pm.blank(str(q.get("send-back", ""))))
+    if allowed is None or (given and str(q.get("answered-by") or "").strip() in allowed):
+        return []
+    return [f"not-owner-answer: {was['id']} holds its owner's answer; only the owner's replaces it "
+            f"(answered-by: owner)"]
+
+
+def earlier_round_problems(log: Path, q: dict, held: str) -> list[str]:
+    """What guards an entry changed in place behind a later round: targets the change brings are checked (the lint
+    takes an answered earlier entry as history)."""
+    blocks = pm.question_blocks(log.read_text(encoding="utf-8"))
+    was = pm.question_blocks(held)[0]
+    rnd = lambda b: int(re.match(r"\d*", str(b["fields"].get("round", ""))).group(0) or 0)  # noqa: E731
+    if rnd(was) >= max(rnd(b) for b in blocks):
+        return []
+    errs = []
+    if pm.targets(q) != pm.targets(was["fields"]):
+        known, _ = pm.lane_ids(log)
+        fields = {k: v for k, v in q.items() if k != "options"}
+        errs += questions_lint.target_problems({"id": was["id"], "fields": fields}, known,
+                                               set(pm.check_rows(*pm.contract()["ids"]["checks"])),
+                                               questions_lint.own_task(log))
+    return errs
 
 
 def open_block(log: Path, q: dict) -> re.Match | None:
@@ -338,11 +419,28 @@ def packet_head(text: str, rnd: str) -> str:
 
 
 def precheck(args: list[str]) -> int:
-    """`ask check [LOG]`: the body alone, before it is asked — the same body checks record runs."""
+    """`ask check [LOG]`: the body alone, before it is asked — the same body checks record runs. With a LOG at
+    its contract path, also what record's lint reads from the item's papers: the lane's decision kinds, the
+    targets and the assumptions register."""
     log = Path(args[1]) if len(args) > 1 else None
     q, errs = parse(sys.stdin.read())
     if not errs:
-        errs = check(q, q.get("n", next_id(log)) if log is None else next_id(log), BODY)
+        resume = open_block(log, q) if log else None   # asking an open entry: its number and fields stand
+        n = int(resume.group(0)[4:].split()[0]) if resume else next_id(log) if log else q.get("n", next_id(log))
+        if resume:
+            kept = pm.question_blocks(resume.group(0))[0]["fields"]
+            q.update({k: v for k, v in kept.items() if k not in KNOWN and k not in q and k not in BODY})
+        placed = log is not None and pm.artifact_at(log) is not None
+        if placed:
+            text = log.read_text(encoding="utf-8") if log.is_file() else ""
+            q.setdefault("lane", pm.frontmatter(text).get("lane") or pm.producer_lane(log) or "")
+        errs = check(q, n, BODY)
+        if placed:
+            known, register = pm.lane_ids(log)
+            block = {"id": f"Q{n}", "fields": {k: str(v) for k, v in q.items() if k != "options"}}
+            errs += questions_lint.target_problems(block, known, set(pm.check_rows(*pm.contract()["ids"]["checks"])),
+                                                   questions_lint.own_task(log))
+            errs += questions_lint.register_problems(block, register)
     print("FAIL  fix the body before you ask it:" if errs else "PASS  the body is complete; ask it as checked")
     for e in errs:
         print(f"      {e}")
@@ -380,16 +478,15 @@ def main(argv: list[str]) -> int:
         kept = pm.question_blocks(resume.group(0))[0]["fields"]
         q.update({k: v for k, v in kept.items() if k not in KNOWN and k not in q and k not in BODY})
     if not errs:
-        errs = check(q, n, BODY + META)
-    if not errs:  # the round never goes down; i of k counts within the round
+        errs = check(q, n, BODY + META) + letterless(q)
+    if not errs:  # rounds never go down along the log; i of k counts within the round
         logged = pm.question_blocks(log.read_text(encoding="utf-8")) if log.is_file() else []
         if resume:
             logged = [b for b in logged if b["id"] != f"Q{n}"]
         rnds = [int(m.group(0)) for b in logged for m in [re.match(r"\d+", str(b["fields"].get("round", "")))] if m]
         r = re.match(r"\d+", str(q.get("round", "")))
-        if r and rnds and int(r.group(0)) < max(rnds):
-            errs.append(f"bad-numbering: round {r.group(0)} after round {max(rnds)} in this log; rounds only go up "
-                        f"(the round is the report's current round)")
+        if r:  # an entry answered or amended in place sits between its neighbours; a new one comes after them all
+            errs += misplaced(int(r.group(0)), n, logged)
         held = ROUND_HEAD.search(resume.group(0)) if resume else None
         if held:  # an open entry answered in place keeps its own place in the round
             q["i"], q["k"] = int(held.group(4)), int(held.group(5))
@@ -397,6 +494,8 @@ def main(argv: list[str]) -> int:
             same = sum(1 for x in rnds if r and x == int(r.group(0)))
             q["i"] = same + 1
             q["k"] = max(int(q.get("k") or 0), q["i"])
+    if not errs and resume:
+        errs += owner_problems(q, resume.group(0)) + earlier_round_problems(log, q, resume.group(0))
     if is_open and not pm.blank(str(q.get("answer", ""))):
         errs.append("bad-field: --open records an unanswered question; drop the answer, or record without --open")
     if not is_open and pm.blank(str(q.get("answer", ""))) and pm.blank(str(q.get("send-back", ""))):
@@ -454,6 +553,8 @@ def main(argv: list[str]) -> int:
         return 1
     what = "amended" if amend else "answered open" if resume else "recorded open" if is_open else "recorded"
     print(("FAIL  " if lerrs else "PASS  ") + f"{what} Q{n} in {log}" + ("; the log still has findings:" if lerrs else ""))
+    if taken_as(q):
+        print(f"      {taken_as(q)}")
     for e in lerrs:
         print(f"      {e}")
     return 1 if lerrs else 0

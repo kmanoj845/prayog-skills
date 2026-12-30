@@ -324,7 +324,8 @@ board:
       # a planned task a builder may claim shows `ready`: the item reached its
       # gate's upstream (pm.gate_upstream as the item runs it), its wave is
       # blocked by no open ticket (the plan's order, the contracts it needs),
-      # every task of the repo's earlier waves is done, and it has no assignee
+      # every task of the repo's earlier waves is done, so is every task it
+      # depends_on, and it has no assignee
       ready: { from: planned, to: ready, gate: task }
   states: [planned, ready, in-progress, blocked, done, stopped]
   closed: [done, stopped]
@@ -529,11 +530,12 @@ decision_kinds:
   # Escalation kinds (mid-build discoveries). Never answered by policy or by
   # whoever is acting: the owner decides, and the stop comment mentions the
   # team handle of `mention` (a decider, bound to a team in governance).
-  # spec-change reopens the spec lane (the spec PR becomes spec/stale);
+  # spec-change reopens the spec lane (the spec PR becomes spec/stale) and may be recorded in that lane's
+  # question log (`reopens`);
   # blocked names its dependency (`dependency: blocks`: the question
   # record's `blocks` field names an item, task, pull request or repo);
   # reclassify moves the item to another kind.
-  spec-change:      { lane: build, owner: tech-lead, ask: always, escalation: true, mention: design-decider }
+  spec-change:      { lane: build, owner: tech-lead, ask: always, escalation: true, mention: design-decider, reopens: spec }
   blocked:          { lane: build, owner: tech-lead, ask: always, escalation: true, mention: design-decider, dependency: blocks }
   reclassify:       { lane: pm, owner: product-manager, ask: always, escalation: true, mention: intent-decider }
   # the item's kind, attributes and id, confirmed by whoever triages it (the stamp's role: the PM, the
@@ -1386,7 +1388,7 @@ records:
     # answered-by is written with the answer (manifest.vocab.answered_by)
     fields: [question, scenario, example, recommendation, rests-on, options, raiser, blocks, answer, answered-by, round, applies-to, kind]
     # the meta keys a question may carry besides its fields; prayog ask record refuses any other (nothing reads it)
-    meta: [model, lane, targets, closes, item-closes, asked-to, checked-by, evidence, declared-by, replaces, supersedes, brought-by, from, provisional, send-back]
+    meta: [model, lane, targets, closes, item-closes, asked-to, checked-by, evidence, declared-by, replaces, supersedes, brought-by, from, provisional, send-back, adds]
   # a stop: the comment it posted, who it mentioned, and whether it is open
   stop:
     fields: [item, step, finding, next, mention, actor, actor-type, at, status]
@@ -1522,7 +1524,11 @@ bindings:
     #   routing   the head is a branch kind the base role accepts, its item id
     #             matches its kind's format, a task or closeout branch merges
     #             into its own item's feature branch, and an integrate head
-    #             contains the tip of feature/{id} (gates.integrate.contains)
+    #             contains the tip of feature/{id} (gates.integrate.contains).
+    #             The integration branch of the same repo may also go into
+    #             feature/{id}, only for a harness pin sync: the prayog-skills
+    #             pin moves and nothing changes but it and harness_paths; the
+    #             ruleset's approval is required as for any pull request
     #   labels    each label the pull request requires (task_gates level,
     #             wave_signoff label) is on it and was applied by someone who
     #             is not an author (independence); a push removes task/verified
@@ -1834,7 +1840,7 @@ steps:
     lane: spec
     profile: app
     dispatch: manual
-    produces: [spec-review]
+    produces: [spec-review, spec-decisions]
     forge:
       commit_workspace: optional
     loop: { max-rounds: 5, on-exhausted: escalate, kind: spec-escalation }
@@ -1854,7 +1860,7 @@ steps:
     dispatch: manual
     forge:
       commit_workspace: required
-    produces: [spec-decisions]   # the owner's answers and the review entries
+    produces: [spec-decisions, spec, work-manifest, spec-questions, adr]   # the owner's answers and the review entries, and where each answer lands
     outcomes:
       pass: spec-pr-action
       failed: stop
@@ -2155,7 +2161,7 @@ steps:
     dispatch: manual
     forge:
       commit_workspace: required
-    produces: [solution-decisions]   # the owner's answers and the review entries; the judge collects into it too
+    produces: [solution-decisions, solution]   # the owner's answers and the review entries (the judge collects into it too); the review record in the promoted solution
     outcomes:
       pass: review-solution
       failed: stop

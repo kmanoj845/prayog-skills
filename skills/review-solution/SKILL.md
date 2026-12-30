@@ -56,6 +56,18 @@ in the manifest's `sources` at the commit read, and what was not as it should be
 Declare every file read in `read` (`prayog-skills/references/code-access.md` §
 Read scope; `borrowed-answer`).
 
+## Read warnings
+
+For each `read-outside-scope` warning that `prayog lint solution` lists on the
+paper under review, answer in one line: did the read influence the work? Put
+the line in the report, above its manifest. "Yes" is a blocking finding: the
+row it bears on fails, `critical`.
+
+The same for `prayog lint impact` on the impact map.
+
+A warning on your own report (`prayog lint solution-review`) is not yours to answer: put it in your
+end-of-run reply; the solution gate's decider answers it on the gate's pull request.
+
 ## Rows
 
 | Row | Pass when |
@@ -63,7 +75,7 @@ Read scope; `borrowed-answer`).
 | D1 coverage | every PRD requirement lands in at least one impacted repo |
 | D2 providers | each contract has exactly one provider, and it is impacted |
 | D3 order | the order has no cycle and keeps every consumer working: what builds on another repo's code comes after it; whoever must accept a change comes before whoever starts sending it |
-| D4 evidence | each in and maybe cites a **use site** (the call, subscription, read or import) that reads as quoted — a version pin or a catalog entry is not one |
+| D4 evidence | each in and maybe cites a **use site** (the call, subscription, read or import) that reads as quoted — a version pin or a catalog entry is not one. A repo with no product code has no use site: there the impact map's answered question, named in its callout, stands in, and the row quotes it |
 | D5 outs | every out is challenged: its searches covered every link type (calls, topics with their wildcards, shared types, data, settings), and the catalog does not declare it a consumer of an interface this item changes |
 | D6 trace | every PRD contract appears by its CTR id; a contract the PRD does not name carries its question |
 | D7 compatibility | each `extension` really adds only optional things (nothing a consumer relies on is removed or tightened); each `new-version` says why; each rollout fits: nothing reaches users before what it depends on is live, in whichever direction the dependency runs |
@@ -147,7 +159,9 @@ run `prayog check review-solution {id}` (the id may be left out), and end the ru
 
 ## NON-NEGOTIABLE
 
-1. Write only `docs/solution/{id}-review.md`.
+1. Write only `docs/solution/{id}-review.md`, and beside it what the check requires of the judge: the decision
+   packet (`docs/solution/{id}-decisions.md`, through `prayog ask`), the questions you ask, and, for an accepted
+   row, that row added to the signed paper's `callouts` (nothing else in that paper).
 2. Every row has a verdict and a quote; every out is challenged; every risk names its requirement.
 3. The outcome follows the table; never choose it.
 4. Fresh context only.

@@ -111,7 +111,7 @@ def lint(path: Path) -> list[str]:
             errs.append(f"bad-manifest: promote_decision is {{q, chosen_n: one of {on_disk}, why: the PM's words}}")
     errs += pm.check_handoff(m, SKILL, want)
     read = m.get("read")
-    errs += pm.read_scope(read if isinstance(read, list) else [], READ_SCOPE, own, SKILL)
+    errs += pm.read_scope(read if isinstance(read, list) else [], READ_SCOPE, own, SKILL, at=path)
     return list(dict.fromkeys(errs))
 
 

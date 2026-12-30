@@ -64,8 +64,13 @@ judgement of the promoted solution (§ Return).
 2. **Adopt the PRD's contracts.** Each CTR row in the PRD becomes one contract
    here, with the **same id** — the id is the trace from what the PRD meant to
    what the repos build. A contract the design needs that the PRD does not name
-   (a shared type, a library change) is a question to the PRD (kind `scope`):
-   record it with `q` until the PRD carries it. Never mint a CTR here.
+   (a shared type, a library change) is a question to the PRD's owner (kind
+   `scope`) that names the id it would take: the next one after the PRD's last
+   CTR. Name it in the contract's `q`, and mark in the question's meta which
+   option adds it (`adds: A=CTR-02`). The PRD is not rewritten; only an owner
+   who chose that option, not their own words, lets the design carry it
+   (`untraced-contract`), and until then the candidate is `needs-input`. Never
+   any other id.
 3. **Name the interface.** For each contract, the `api` it changes is the
    provider's `providesApis` name in the catalog (a new interface starts at
    version 1; `unknown-api`); consumers are the impacted repos that use it. The
@@ -114,6 +119,8 @@ judgement of the promoted solution (§ Return).
    reports; never argue with it. The impact map is the superset both
    candidates share: every repo it has in is in candidate 1's order
    (`unordered-repo`).
+   Keep the body (everything outside the manifest) at 110 lines or fewer: the limit is 120
+   (`oversized-solution`), and promote and fold add lines to it.
 
 ### Revise — candidate 1, after its judge sends it back
 
@@ -147,6 +154,10 @@ answer the owner gave or changed in the decision packet and its review (each ans
 packet id in `folded` (`owner-unfolded`, `review-unfolded`). Then the manifest `handoff` is **`outcome:
 folded`** with the forge baton (§ Forge baton). A fold after a major judgement is refused (`fold-after-major`).
 Validate as Promote 5.
+
+A fold that changed the paper (its packet's ids, or an answer given since the candidate, in `folded`) is judged
+again before the pull request: the check's `Next:` line names `/review-solution`, and that review's pass goes on
+to the pull request. A fold that changed nothing goes to the pull request.
 
 ### Return — after a major judgement of the promoted solution
 
@@ -198,7 +209,7 @@ Its branches are the contract's (`prayog check` prints them); the review is the 
 | Check (`prayog lint solution`, `prayog check`) | Refuses |
 |---|---|
 | sources | a missing PRD or impact map; a status git does not show; a non-signed source with no callout |
-| trace | a CTR the PRD does not define, with no question (`untraced-contract`) |
+| trace | a CTR the PRD does not define that is not the next id, or has no question naming it whose owner chose the option that adds it (`untraced-contract`) |
 | contracts | a malformed envelope; no `api`; compatibility or rollout missing, or `breaking` disagreeing with compatibility |
 | interface | an `api` the catalog does not list for its provider (`unknown-api`); a version that is not the next after the latest (`stale-version`) |
 | owner decisions | a rollout, or a breaking change, without its owner's answered question (`unasked-owner-decision`) |

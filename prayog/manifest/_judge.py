@@ -8,7 +8,7 @@ from prayog import manifest as pm
 
 __all__ = [
     'PACKET_REF', 'PACKET_HEAD', 'REVIEW_FROM', 'packet_artifacts', 'node_packet', 'packet_header',
-    'packet_cycle', 'packet_current', 'packet_status', 'chosen_option', 'packet_changed', 'lane_answers',
+    'packet_cycle', 'packet_round', 'packet_current', 'packet_status', 'chosen_option', 'packet_changed', 'lane_answers',
     'owner_answers_owed', 'lane_packet', 'packet_resolver', 'owner_unresolved', 'review_unresolved', 'unresolved_before_judged', 'packet_owed', 'packet_unfolded', 'packet_problems', 'acceptance_problems', 'judge_rows', 'reason_problems',
     'judge_close', 'chosen_close', 'source_files', 'JUDGE_BRIEF', 'brief_ok',
     'judge_context', 'item_closes', 'per_item', 'answered_by_problems', 'checker_answered',
@@ -46,9 +46,15 @@ def packet_cycle(header: dict) -> int:
     return int(header["cycle"]) if str(header.get("cycle", "")).isdigit() else 0
 
 
+def packet_round(fields: dict) -> int | None:
+    """An entry's round as a number, however it is spelled (`01`, `1.0`); None when it starts with none."""
+    m = re.match(r"\d+", str(fields.get("round", "")).strip())
+    return int(m.group(0)) if m else None
+
+
 def packet_current(blocks: list[dict], cycle: int) -> list[dict]:
     """The entries of the packet's current cycle (each cycle is one round of the log)."""
-    return [b for b in blocks if str(b["fields"].get("round", "")).strip() == str(cycle)]
+    return [b for b in blocks if packet_round(b["fields"]) == cycle]
 
 
 def packet_status(blocks: list[dict], cycle: int) -> str:
@@ -62,19 +68,34 @@ def packet_status(blocks: list[dict], cycle: int) -> str:
 
 
 def chosen_option(text: str) -> str:
-    """The option letter an answer or a provisional answer leads with ('' for the owner's own words)."""
-    m = re.match(r"^\**([A-E])\**(?:\b|$)", str(text or "").strip())
+    """The option letter an answer or a provisional answer chose ('' for the owner's own words): the letter alone,
+    or followed by what clearly names it (`A.`, `A:`, `A)`, `(A)`, `A - …`, `A — …`, `A (recommended)`, bold or not).
+    What comes after may be a condition; no program judges it, and `prayog ask` shows the letter it took.
+    Words that only start with a letter ("A new one", "A, but …") or name a range ("A - C") choose nothing."""
+    said = re.sub(r"^(\**)\(([A-E])\)(?=\**(?:\s|$))", r"\1\2.", str(text or "").strip())   # `(A) …`
+    m = re.match(r"\**([A-E])\**(?:$|[.:)]\**(?=\s|$)|\s*(?i:\(recommended\))"
+                 r"|(?:\s*[—–]|\s+-(?=\s))(?!\s*[B-E](?![\w-])))", said)
     return m.group(1) if m else ""
 
 
+def _unsourced_scope(fields: dict) -> bool:
+    """The shape of the opening over-the-cap entry: a scope-change answered nowhere before the packet."""
+    return fields.get("kind") == "scope-change" and pm.blank(fields.get("from")) and pm.blank(fields.get("provisional"))
+
+
 def packet_changed(entry: dict) -> bool:
-    """The owner's answer is not the provisional one: another option, their own words, or a send-back."""
+    """The owner's answer is not the provisional one: another option, their own words, or a send-back. The opening
+    scope-change entry has no provisional one: its recommended option is the smaller phase, and only choosing that
+    (or words of their own, which name no option) changes the item; its other option keeps the scope."""
     f = entry["fields"]
     if not pm.blank(f.get("send-back")):
         return True
     if pm.blank(f.get("answer")):
         return False
     mine = chosen_option(f.get("answer"))
+    if _unsourced_scope(f):
+        cut = chosen_option(f.get("recommendation"))
+        return not mine or not cut or mine == cut
     return not mine or mine != chosen_option(f.get("provisional"))
 
 
@@ -157,6 +178,38 @@ def owner_answers_owed(repo: Path, iid: str, lane: str, contract: str = "") -> l
     return out
 
 
+def _owner_choice(b: dict) -> bool:
+    """An entry the cap counts: a blocking owner decision, a brought fact aside."""
+    return str(b["fields"].get("blocks", "")).lower() == "true" and pm.blank(b["fields"].get("brought-by"))
+
+
+def opening_scope_entries(path: Path, blocks: list[dict], cycle: int) -> set[str]:
+    """The entries that need no `from` or `provisional`: a cycle's first one, when it is a scope-change with neither
+    and the cycle's other owner decisions are over the cap. In the current cycle the decisions answered for the owner
+    and not yet written count too (ask: always ones: the opening entry is recorded before them)."""
+    out, seen = set(), set()
+    slots = pm.path_slots(path)
+    gate = next((g for g, a in packet_artifacts().items() if a == pm.artifact_at(path)), None)
+    for b in blocks:
+        f = b["fields"]
+        rnd = packet_round(f)
+        if rnd is None or rnd in seen:
+            continue
+        seen.add(rnd)
+        if not _unsourced_scope(f):
+            continue
+        n = sum(1 for x in blocks if x is not b and packet_round(x["fields"]) == rnd and _owner_choice(x))
+        if rnd == cycle and gate and slots.get("id"):
+            written = {x["fields"].get("from") for x in blocks}
+            n += sum(1 for a in owner_answers_owed(pm.docs_root(path), slots["id"], pm.contract()["gate_lanes"][gate],
+                                                   slots.get("contract") or "")
+                     if a["ref"] not in written and not a.get("waits")
+                     and (pm.decision_kind(a["kind"]) or {}).get("ask") == "always")
+        if n > pm.contract()["decision_packet"]["cap"]:
+            out.add(b["id"])
+    return out
+
+
 def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
     """The decision packet's own rules (decision_packet): its header, every entry the owner's, owner
     decisions never batched, roots first, the cap, and the send-back limit."""
@@ -179,10 +232,14 @@ def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
     facts = {a["ref"] for a in lane_answers(pm.docs_root(path), str(slots.get("id") or ""),
                                             str(pm.producer_lane(path) or ""), slots.get("contract") or "")
              if a["answered_by"] not in pm.answered_by()} if slots.get("id") else set()
+    opening = opening_scope_entries(path, blocks, cycle)
     for b in blocks:
         f, qid = b["fields"], b["id"]
+        if qid in opening and len(b["options"]) > 2:
+            errs.append(f"bad-packet-opening: {qid} offers two options, the smaller phase (the recommended one) and "
+                        f"the full scope — with more, which answers keep the scope cannot be told")
         review = REVIEW_FROM.match(str(f.get("from", "")))   # the owner's review: asked, never answered for them
-        if not review and (not PACKET_REF.match(str(f.get("from", ""))) or pm.blank(f.get("provisional"))):
+        if not review and qid not in opening and (not PACKET_REF.match(str(f.get("from", ""))) or pm.blank(f.get("provisional"))):
             errs.append(f"bad-packet-entry: {qid} names `from` (the question it was answered in: `<artifact> Q<n>`) "
                         f"and `provisional` (the answer given for the owner)")
         if (not pm.blank(f.get("answer")) or not pm.blank(f.get("send-back"))) and f.get("answered-by") != "owner":
@@ -202,8 +259,7 @@ def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
                             f"the roots ({', '.join(dp['roots'])}) are decided first")
         elif seen_other is None:
             seen_other = b["id"]
-    owner_now = [b for b in cur if str(b["fields"].get("blocks", "")).lower() == "true"   # choices: a brought
-                 and pm.blank(b["fields"].get("brought-by"))]                              # fact is not one
+    owner_now = [b for b in cur if _owner_choice(b)]   # choices: a brought fact is not one
     if len(owner_now) > dp["cap"] and (not cur or cur[0]["fields"].get("kind") != "scope-change"):
         errs.append(f"packet-over-cap: {len(owner_now)} owner decisions in one packet (cap {dp['cap']}); the "
                     f"packet opens with a scope-change question recommending a smaller phase")
