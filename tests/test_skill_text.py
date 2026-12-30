@@ -10,6 +10,11 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_a_resolve_step_writes_the_review_record_before_recording_the_last_answer(self) -> None:
+        for skill in ("resolve-decisions", "resolve-solution", "resolve-spec"):
+            text = " ".join((ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").split())
+            self.assertIn("before you record the last review answer", text, skill)
+
     def test_the_solution_writer_leaves_room_under_the_size_limit(self) -> None:
         """Promote and fold add lines; a candidate at the limit fails the promoted paper."""
         from prayog.rules.papers import solution

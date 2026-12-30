@@ -69,6 +69,8 @@ an empty review is confirmed in one line, never skipped. Its job: nothing open r
    it, and how); an answered question of a lane log is answered in place (`prayog ask record <the log>`).
 5. **Record the review in the spec** (manifest `review`): `{cycle, status: resolved, entries: [{q, from,
    answer}], comments}`. It outlives the packet the gate drops.
+   Write it before you record the last review answer: from that answer on, `prayog ask record`
+   reports `review-unrecorded` while the paper does not hold the review.
 
 ## Sequence
 

@@ -74,6 +74,8 @@ after the gate find nothing the owner could have closed now.
    solution is judged minor.
 5. **Record the review in the promoted solution** (manifest `review`, the one field this skill writes there):
    `{cycle, status: resolved, entries: [{q, from, answer}], comments}`. It outlives the packet the gate drops.
+   Write it before you record the last review answer: from that answer on, `prayog ask record`
+   reports `review-unrecorded` while the paper does not hold the review.
 
 ## Sequence
 
