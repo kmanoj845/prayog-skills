@@ -39,6 +39,9 @@ Refuses:
                                apart from it (fail closed)
   bad-level                    policy.json names a level the contract does not have
   stale-record                 the task record names a commit that is not on the pull request
+Warns (never refuses):
+  stale-review                 the change review file (docs/spec/{id}/reviews/{task}.md) is for an older head, and
+                               more than that file was pushed since (or the clone and the forge cannot say)
 Exit 0 on PASS, 1 on FAIL. Stdlib only.
 """
 from __future__ import annotations
@@ -132,6 +135,38 @@ def head_text(repo: Path, facts: dict, rel: str) -> tuple[str | None, str]:
                   f"and the forge read failed) — git fetch origin {facts.get('headRefName')} and re-run")
 
 
+def changed_since(repo: Path, old: str, head: str) -> list[str] | None:
+    """The files that differ between two commits: from the clone, else the forge; None when neither can say."""
+    r = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", "--no-renames", old, head],
+                       capture_output=True, text=True)
+    if task_lint._own_checkout(repo) and r.returncode == 0:
+        return r.stdout.splitlines()
+    nwo = (_gh(repo, "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner") or "").strip()
+    out = _gh(repo, "api", f"repos/{nwo}/compare/{old}...{head}", "--jq",
+              ".files[] | .filename, (.previous_filename // empty)") if nwo else None
+    return None if out is None else out.splitlines()
+
+
+def stale_review(repo: Path, facts: dict, item: str, task: str) -> str:
+    """The change review kept beside the record names the head it read. A later push makes it stale, unless all
+    it changes is that review file (the reviewer pushing its own record). '' when current or there is no file."""
+    rel = f"docs/spec/{item}/reviews/{task}.md"
+    review, _ = head_text(repo, facts, rel)
+    head = str(facts.get("headRefOid") or "")
+    if review is None or not head:
+        return ""
+    reviewed = str((pm.manifest(review)[0] or {}).get("head") or "")
+    if len(reviewed) >= 7 and head.startswith(reviewed):
+        return ""
+    if len(reviewed) >= 7 and any(str(c.get("oid", "")).startswith(reviewed) for c in facts.get("commits") or []):
+        changed = changed_since(repo, reviewed, head)
+        if changed is not None and set(changed) <= {rel}:
+            return ""
+    what = f"head {reviewed[:7]}" if reviewed else "no named head"
+    return (f"stale-review: {rel} is the review of {what}, not of the pull request's head {head[:7]}, so the "
+            f"review posted with it is out of date — review the new head (/review-change {item} {task})")
+
+
 def gate(item: str, kind: str, repo: Path, gate: str) -> list[str]:
     facts, why = load_facts(repo)
     if facts is None:
@@ -169,6 +204,9 @@ def gate(item: str, kind: str, repo: Path, gate: str) -> list[str]:
     rules = {"required_labels": {"task": list(c["task_gates"]["levels"][level]["labels"])},
              **{k: c["independence"][k] for k in ("merge_commits", "merge_exempt_committers", "merge_exempt_requires")}}
     refuse += policy.labels(rules, pr_facts.from_view(facts), {"type": "task"})
+    stale = stale_review(repo, facts, item, task)
+    if stale:
+        pm._WARNINGS.append(stale)
 
     if record is not None:
         oids = [str(cm.get("oid", "")) for cm in facts.get("commits") or []]

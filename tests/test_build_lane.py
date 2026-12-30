@@ -465,6 +465,39 @@ class TaskGateTest(Base):
         found = self.gate(facts)
         self.assertIn("missing-task-record", codes(found))
 
+    def test_a_review_of_an_older_head_is_reported(self) -> None:
+        """The review file names the head it reviewed; a later push makes it stale, unless all it adds is that
+        review file. A warning: the gate's refusals are unchanged."""
+        run = lambda *a: subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
+                                         "user.email=t@example.com", *a], capture_output=True, text=True, check=True)
+        head = lambda: run("rev-parse", "HEAD").stdout.strip()
+        rec = self.repo / REC
+        recorded = (task_lint.pm.manifest(rec.read_text(encoding="utf-8"))[0] or {})["commits"]
+        review = rec.parent.parent / "reviews" / rec.name
+        facts = copy.deepcopy(HAPPY)
+        pushed = [dict(c, oid=o) for c, o in zip(facts["commits"] * 2, recorded)]
+
+        def warned() -> list[str]:
+            facts["headRefOid"] = head()
+            pushed.append(dict(pushed[0], oid=head()))
+            facts["commits"] = pushed
+            facts["reviews"] = [dict(r, commit={"oid": head()}) for r in facts["reviews"]]
+            task_lint.pm.warnings()
+            self.assertEqual(self.gate(facts), [])
+            return [w for w in task_lint.pm.warnings() if w.startswith("stale-review: ")]
+
+        text = review.read_text(encoding="utf-8")
+        review.unlink()
+        run("init", "-q", "-b", "initiative/INIT-SHOP-012-TSK-W1-01")
+        run("add", "."); run("commit", "-qm", "the task")
+        self.assertEqual(warned(), [])   # no review file: nothing to report
+        review.write_text(text.replace("3" * 40, head()), encoding="utf-8")
+        run("add", "."); run("commit", "-qm", "the review")
+        self.assertEqual(warned(), [])   # only the review file was pushed after the reviewed head
+        (self.repo / "later.py").write_text("x = 1\n", encoding="utf-8")
+        run("add", "."); run("commit", "-qm", "new code")
+        self.assertEqual(len(warned()), 1)
+
     def test_author_who_verifies_is_refused(self) -> None:
         facts = copy.deepcopy(HAPPY)
         facts["labelEvents"][0]["actor"] = "dev-c"
