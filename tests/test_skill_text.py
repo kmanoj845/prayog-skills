@@ -10,6 +10,15 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_the_prd_schema_lists_the_pm_lanes_decision_kinds(self) -> None:
+        """The writer's read scope does not lead it to the contract, so the schema it reads lists the kinds."""
+        import json
+        lock = json.loads((ROOT / "delivery-contract.lock.json").read_text(encoding="utf-8"))
+        text = (ROOT / "skills" / "write-prd" / "references" / "prd-schema.md").read_text(encoding="utf-8")
+        listed = text[text.index("**The PM lane's decision kinds**"):].split("\n\n")[0].split(":", 1)[1]
+        self.assertEqual(sorted(re.findall(r"`([a-z-]+)`", listed)),
+                         sorted(k for k, v in lock["decision_kinds_lanes"].items() if v == "pm"))
+
     def test_the_spec_writer_drafts_what_its_questions_target_before_asking(self) -> None:
         """ask record refuses a target or an [assumed] entry no paper of the item holds yet."""
         text = (ROOT / "skills" / "write-spec" / "SKILL.md").read_text(encoding="utf-8")
