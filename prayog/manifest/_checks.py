@@ -36,6 +36,8 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
     judged_promoted = FOLD_AFTER.get((stage, at, outcome))
     if judged_promoted and _already_folded(here, iid, *judged_promoted[1:]):
         target = pm.outcome_target(judged_promoted[0], "folded", "fold")   # judged after the fold: go on
+    if stage == "write-solution" and outcome == "folded" and pm.rule("papers.solution").fold_changed(path):
+        target = "review-solution"   # the fold changed the signed-off paper: judged again, then the pull request
     chain: list[str] = ["/sync-board"] if ((nodes.get(stage) or {}).get("forge") or {}).get("sync_board") else []
     runs_in, judged = here.name, False
     while target and len(chain) < 6:

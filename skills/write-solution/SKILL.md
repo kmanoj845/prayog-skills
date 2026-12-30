@@ -150,6 +150,10 @@ packet id in `folded` (`owner-unfolded`, `review-unfolded`). Then the manifest `
 folded`** with the forge baton (§ Forge baton). A fold after a major judgement is refused (`fold-after-major`).
 Validate as Promote 5.
 
+A fold that changed the paper (its packet's ids, or an answer given since the candidate, in `folded`) is judged
+again before the pull request: the check's `Next:` line names `/review-solution`, and that review's pass goes on
+to the pull request. A fold that changed nothing goes to the pull request.
+
 ### Return — after a major judgement of the promoted solution
 
 When the judge found the promoted solution wrong (stage `promoted`, outcome `findings`), it goes back as

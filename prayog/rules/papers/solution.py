@@ -297,16 +297,16 @@ def unfolded_answers(m: dict, n: int, blocks: list[dict]) -> list[tuple[str, str
             and n in pm.applies_to(q, n) and q["id"] not in have]
 
 
-def owner_unfolded(m: dict, packet: Path) -> list[str]:
-    """The fold folds every answer the owner changed in the packet (another option, their own words), and every
-    answered review entry whose option has an edit: its id in `folded`. A changed root never reaches the fold
-    (major); an edit `none…` changes nothing."""
+def owner_edits(packet: Path) -> list[dict]:
+    """The packet entries a fold has to apply: an answer the owner changed (another option, their own words), and
+    an answered review entry whose option has an edit. A changed root never reaches the fold (major); an edit
+    `none…` changes nothing."""
     if not packet.is_file():
         return []
-    have, roots, errs = folds(m), set(pm.contract()["decision_packet"]["roots"]), []
+    roots, out = set(pm.contract()["decision_packet"]["roots"]), []
     for b in pm.question_blocks(packet.read_text(encoding="utf-8")):
         f = b["fields"]
-        if b["id"] in have or f.get("kind") in roots:
+        if f.get("kind") in roots:
             continue
         if pm.REVIEW_FROM.match(str(f.get("from", ""))):
             if pm.blank(f.get("answer")):
@@ -315,13 +315,45 @@ def owner_unfolded(m: dict, packet: Path) -> list[str]:
             edit = str(((b.get("option_parts") or {}).get(letter) or {}).get("edit") or "").strip() if letter else ""
             if letter and (not edit or edit.lower().startswith(("none", "back into the cycle"))):
                 continue
+            out.append(b)
+        elif pm.packet_changed(b):
+            out.append(b)
+    return out
+
+
+def owner_unfolded(m: dict, packet: Path) -> list[str]:
+    """The fold folds every packet entry that needs it (owner_edits): its id in `folded`."""
+    have, errs = folds(m), []
+    for b in owner_edits(packet):
+        f = b["fields"]
+        if b["id"] in have:
+            continue
+        if pm.REVIEW_FROM.match(str(f.get("from", ""))):
+            letter = pm.chosen_option(f.get("answer"))
+            edit = str(((b.get("option_parts") or {}).get(letter) or {}).get("edit") or "").strip() if letter else ""
             errs.append(f"review-unfolded: the owner's review {b['id']} ({f.get('from')}) chose "
                         f"{'option ' + letter if letter else 'their own words'} — edit {edit or f.get('answer')!r}; "
                         f"the fold applies it and names {b['id']} in folded")
-        elif pm.packet_changed(b):
+        else:
             errs.append(f"owner-unfolded: the owner changed {b['id']} in the decision packet; the fold applies the "
                         f"answer and names {b['id']} in folded")
     return errs
+
+
+def fold_changed(path: Path) -> list[str]:
+    """What the fold changed in the signed-off promoted solution: the ids in its `folded` the owner's packet made it
+    apply, and those the chosen candidate had not folded already (an answer given since). Empty: the fold left the
+    paper as the judge read it."""
+    m = pm.manifest(path.read_text(encoding="utf-8"))[0] or {} if path.is_file() else {}
+    folded = {str(q) for q in m.get("folded") or []}
+    if not folded:
+        return []
+    item = path.stem
+    n = (m.get("promote") or {}).get("chosen_n") if isinstance(m.get("promote"), dict) else None
+    cand = path.parent / item / f"{n}.md"
+    before = (pm.manifest(cand.read_text(encoding="utf-8"))[0] or {}).get("folded") if cand.is_file() else None
+    owed = {b["id"] for b in owner_edits(path.parent / f"{item}-decisions.md")}
+    return sorted((folded - {str(q) for q in before or []}) | (folded & owed), key=pm.id_key)
 
 
 def check_promote(path: Path, item: str, m: dict, outcome: str | None) -> list[str]:
