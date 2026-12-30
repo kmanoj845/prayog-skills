@@ -150,7 +150,10 @@ never a way to ask.
 to round (round 2 starts after the last id of round 1). `round {r}` is the
 round the question is asked in — the report's current round; `prayog ask record`
 refuses a round below one already in the log: rounds only go up, and a
-round's questions sit together. `{i} of {k}` counts within that round: `i` is
+round's questions sit together. That is about new questions: an entry already in
+the log is answered or amended where it stands, though later rounds follow it
+(behind a later round, an owner's answer is replaced only with `answered-by:
+owner`). `{i} of {k}` counts within that round: `i` is
 1, 2, … for its questions in order, and `k` is how many the round has once its
 list is set (raise it, and say so, if a question appears mid-round; it never
 shrinks). Round 2 with three questions after one in round 1 reads

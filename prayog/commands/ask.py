@@ -23,6 +23,10 @@ Recording is all or nothing for the question recorded: the new log is checked wh
 finding the log already had elsewhere does not stop the record: it is reported
 after it, and the exit is 1 until the log is clean.
 
+An entry already in the log is answered or amended where it stands, though later
+rounds follow it; a new question is never added behind them. Behind a later
+round, an owner's answer is replaced only with `answered-by: owner`.
+
 A pause records each open question with an empty answer (--open). The next
 run asks it again in chat, one question per turn, and records the answer the
 usual way: an answered question whose text matches an open one in the log
@@ -302,6 +306,40 @@ def persisted(q: dict, n: int) -> str:
 {extra}"""
 
 
+def misplaced(rnd: int, n: int, others: list[dict]) -> list[str]:
+    """Why Q<n> cannot be of round `rnd` beside the log's other questions: none before it is of a later round,
+    and none after it of an earlier one."""
+    before, after = [], []
+    for b in others:
+        m = re.match(r"\d+", str(b["fields"].get("round", "")))
+        if m:
+            (before if int(b["id"][1:]) < n else after).append(int(m.group(0)))
+    bound = max(before) if before and rnd < max(before) else min(after) if after and rnd > min(after) else None
+    return [] if bound is None else [f"bad-numbering: round {rnd} {'after' if rnd < bound else 'before'} round "
+                                     f"{bound} in this log; rounds only go up (the round is the report's current "
+                                     f"round)"]
+
+
+def earlier_round_problems(log: Path, q: dict, held: str) -> list[str]:
+    """What guards an entry changed in place behind a later round: its owner's answer is replaced only by the
+    owner's, and targets the change brings are checked (the lint takes an answered earlier entry as history)."""
+    blocks = pm.question_blocks(log.read_text(encoding="utf-8"))
+    was = pm.question_blocks(held)[0]
+    rnd = lambda b: int(re.match(r"\d*", str(b["fields"].get("round", ""))).group(0) or 0)  # noqa: E731
+    if rnd(was) >= max(rnd(b) for b in blocks):
+        return []
+    errs = []
+    if was["fields"].get("answered-by") == "owner" and q.get("answered-by") != "owner":
+        errs.append(f"not-owner-answer: {was['id']} holds its owner's answer; only the owner's replaces it "
+                    f"(answered-by: owner)")
+    if pm.targets(q) != pm.targets(was["fields"]):
+        known, _ = pm.lane_ids(log)
+        fields = {k: v for k, v in q.items() if k != "options"}
+        errs += questions_lint.target_problems({"id": was["id"], "fields": fields}, known,
+                                               set(pm.check_rows(*pm.contract()["ids"]["checks"])))
+    return errs
+
+
 def open_block(log: Path, q: dict) -> re.Match | None:
     """The log's open (unanswered) block that asks the same question, or None."""
     if not log.is_file():
@@ -381,15 +419,14 @@ def main(argv: list[str]) -> int:
         q.update({k: v for k, v in kept.items() if k not in KNOWN and k not in q and k not in BODY})
     if not errs:
         errs = check(q, n, BODY + META)
-    if not errs:  # the round never goes down; i of k counts within the round
+    if not errs:  # rounds never go down along the log; i of k counts within the round
         logged = pm.question_blocks(log.read_text(encoding="utf-8")) if log.is_file() else []
         if resume:
             logged = [b for b in logged if b["id"] != f"Q{n}"]
         rnds = [int(m.group(0)) for b in logged for m in [re.match(r"\d+", str(b["fields"].get("round", "")))] if m]
         r = re.match(r"\d+", str(q.get("round", "")))
-        if r and rnds and int(r.group(0)) < max(rnds):
-            errs.append(f"bad-numbering: round {r.group(0)} after round {max(rnds)} in this log; rounds only go up "
-                        f"(the round is the report's current round)")
+        if r:  # an entry answered or amended in place sits between its neighbours; a new one comes after them all
+            errs += misplaced(int(r.group(0)), n, logged)
         held = ROUND_HEAD.search(resume.group(0)) if resume else None
         if held:  # an open entry answered in place keeps its own place in the round
             q["i"], q["k"] = int(held.group(4)), int(held.group(5))
@@ -397,6 +434,8 @@ def main(argv: list[str]) -> int:
             same = sum(1 for x in rnds if r and x == int(r.group(0)))
             q["i"] = same + 1
             q["k"] = max(int(q.get("k") or 0), q["i"])
+    if not errs and resume:
+        errs += earlier_round_problems(log, q, resume.group(0))
     if is_open and not pm.blank(str(q.get("answer", ""))):
         errs.append("bad-field: --open records an unanswered question; drop the answer, or record without --open")
     if not is_open and pm.blank(str(q.get("answer", ""))) and pm.blank(str(q.get("send-back", ""))):
