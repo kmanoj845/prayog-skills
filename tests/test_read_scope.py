@@ -29,6 +29,13 @@ class ReadScopeTest(unittest.TestCase):
         self.assertEqual(pm.read_scope([read], *args), [])
         self.assertEqual(len(read_warnings()), 1, read)
 
+    def test_a_judge_that_declares_the_project_instructions_is_warned_never_refused(self) -> None:
+        """A runtime tells every agent to read them; a judge lists what it read."""
+        for r in ("CLAUDE.md", "AGENTS.md"):
+            read_warnings()
+            self.assertEqual(pm.design_reads({"read": [r]}, "INIT-X-001", "review-solution"), [], r)
+        self.assert_warned("../CLAUDE.md", [], "INIT-X-001", "review-solution", True, True)
+
     def test_borrowed_reads_stay_out(self) -> None:
         with self.subTest(read="another item's report"):
             self.assertTrue(pm.read_scope(["docs/readiness/INIT-X-999/report.md"], LANE, "INIT-X-001",
