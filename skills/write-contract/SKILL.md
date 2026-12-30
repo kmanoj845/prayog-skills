@@ -93,6 +93,17 @@ Declare every file read in
    team, in person (`answered-by: owner`); a consumer whose code you could not
    read is exactly this open question. The contract gate refuses until every
    consumer has answered fits (`unsigned-consumer`).
+    A question names what it clears (§ Targets): an assumption of the contract's
+    register, or the review row below that the answer settles.
+
+    | Row | What it settles |
+    |---|---|
+    | I1 consumers | each consumer's real use is served, errors included |
+    | I2 agreement | fields, errors, examples and spec say the same |
+    | I3 complete examples | one example per operation or message and per error |
+    | I4 compatibility | only optional things added, or a new version |
+    | I5 boundary | nothing internal to the provider is promised |
+
 11. **Ask** (`prayog-skills/references/question-message.md` § Asking, § Targets): one question per turn, Q1 first.
 12. **On each answer**, record it: pipe the question's body with a meta block (the answer,
    `raiser`, `blocks`, `round`; for the log's stamp on the first record, `actor`, `actor-type`, `model`) to

@@ -1,6 +1,7 @@
 """What a skill tells the person running it at the points the contract cannot check by itself."""
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -15,6 +16,14 @@ class TextTest(unittest.TestCase):
         before = " ".join(text[text.index("**Decisions inventory"):text.index("5. **Ask**")].split())
         for said in ("Draft `spec.md`", "`## manifest`", "`decisions`", "`assumptions`", "before the first question"):
             self.assertIn(said, before)
+
+    def test_the_contract_writer_names_the_rows_its_questions_target(self) -> None:
+        """A contract question targets a review row, and the writer may not read the judge's skill."""
+        def rows(skill: str) -> set[str]:
+            text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            return set(re.findall(r"^\s*\| (I\d [a-z ]+?) \|", text, re.M))
+        self.assertEqual(len(rows("review-contract")), 5)
+        self.assertEqual(rows("write-contract"), rows("review-contract"))
 
     def test_a_role_profile_mounts_the_skills_that_run_on_its_repo_only(self) -> None:
         """meta-pm mounts the PM lane, solution-design the design lanes (by each node's profile), both the shared ops
@@ -158,7 +167,8 @@ class TextTest(unittest.TestCase):
 
     def test_no_text_tells_a_skill_to_write_handoff_next(self) -> None:
         """walk 216 (L6): five skills said `{stage, outcome, next}` while the check refuses `next`."""
-                bad = [f"{p.relative_to(ROOT)}:{i}" for p in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("references/*.md")]
+        import re
+        bad = [f"{p.relative_to(ROOT)}:{i}" for p in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("references/*.md")]
                for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
                if "handoff" in line and re.search(r"outcome, next\}|`next` (is|from) the workflow", line)]
         self.assertEqual(bad, [])
