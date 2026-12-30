@@ -67,9 +67,9 @@ OWN_SPELLINGS = [f"tests/../docs/spec/{OWN}/reviews/TSK-W1-02.md", f"tests/../do
 
 ALLOWED = {
     "instructions": ["CLAUDE.local.md", "sub/CLAUDE.md", "~/.claude/CLAUDE.md"],
-    "a settings or build file": ["pyproject.toml", "Makefile", ".env.example",
+    "a settings or build file": [".claude/settings.json", "pyproject.toml", "Makefile", ".env.example",
                                  "../other/package.json"],
-    "a skill not listed": ["prayog-skills/skills/write-prd/SKILL.md",
+    "a skill not listed": [".claude/skills/write-prd/SKILL.md", "prayog-skills/skills/write-prd/SKILL.md",
                            "prayog-skills/bin/prayog check"],
     "a saved copy of command output": ["~/.claude/projects/p/0f/tool-results/abc.txt",
                                        "/tmp/claude-1/p/0f/scratchpad/pytest.log"],
@@ -160,7 +160,7 @@ AGENT_STORES = [
     "~/.opencode/sessions/a.json",
 ]
 STILL_WARNINGS = ["~/.claude/projects/p/0f/tool-results/abc.txt", "~/.claude/projects/p/0f/tool-results/*",
-                  "~/.claude/CLAUDE.md", "src/tasks/build.output"]
+                  "~/.claude/CLAUDE.md", ".claude/settings.json", "src/tasks/build.output"]
 
 
 # folders and wildcards that reach into or above a papers tree, and places no read may sweep
@@ -171,11 +171,23 @@ REACHES = [
     "contracts/*", "docs/spec/**/x.md", "src/*/docs/spec", "src/*/../../docs/*", "../meta/docs/*", "../*/src/*",
     f"acme/api:docs/spec", "git@forge.test:a/b:docs/spec", "acme/api:", "acme/api:.", "https://forge.test/a/b/tree/main/docs/spec",
     f"docs%2Fspec%2F{OWN}%2Ftasks%2F%2A", f"vendor/meta/docs/spec/{OWN}", "*.*", "*.yaml",
-    ".claude", ".claude/settings.json", ".claude/CLAUDE.md", ".claude/skills/write-prd/SKILL.md",
-    ".claude/skills/run-readiness", "sub/.claude/x.txt", "../meta/.claude/settings.json", ".CLAUDE/x.md",
+    ".claude", ".claude/", ".claude/*", ".claude/**", "sub/.claude", "../meta/.claude", ".CLAUDE/*",
+    ".claude/agent*", ".claude/pro*/x", ".claude/{agents,agent-memory}", ".claude/agent-memory",
+    ".claude/agent-memory/a/MEMORY.md", ".claude/memory/x.md", ".claude/memory.json", ".claude/agent-memory.md",
+    "sub/.claude/MEMORY.md", ".claude/transcripts/a.md", ".claude/projects", ".claude/projects/p/0f.jsonl",
+    ".claude/plans", ".claude/plans/a.md", ".claude/skills/../plans/a.md",
     "$HOME", "${HOME}", "$HOME/", "$HOME/**", "${HOME}/projects", "$PWD", "$(pwd)/docs", "..", "../", "../..",
     "/home", "/home/", "/home/someone", "/home/first.last", "~someone", "/", "/srv/work", "~/projects",
     "/tmp", "/tmp/claude-1000", "/tmp/claude-1000/p/0f/scratchpad", "/tmp/claude-1000/p/0f/scratchpad/*",
+]
+
+# under a repo's .claude: one named file, or a folder that holds definitions only
+CLAUDE_WARNINGS = [
+    ".claude/settings.json", ".claude/CLAUDE.md", ".claude/skills/write-prd/SKILL.md",
+    ".claude/skills/write-prd/references/a.md", ".claude/agents/reviewer.md", ".claude/skills/run-readiness",
+    ".claude/skills/open-pr/**", ".claude/skills/*", ".claude/agents", "sub/.claude/x.txt",
+    "../meta/.claude/settings.json", ".CLAUDE/x.md", ".claude/projects/p/0f/tool-results/a.txt",
+    ".claude/projects/p/0f/tool-results/*",
 ]
 
 NARROW_BUT_SAFE = [
@@ -194,6 +206,14 @@ class ReachIntoPapers(unittest.TestCase):
             for repo_wide in (False, True):
                 with self.subTest(read=r, repo_wide=repo_wide):
                     self.assertEqual(len(self.refusals(r, repo_wide)), 1, pm.warnings())
+
+    def test_one_file_or_definitions_under_claude_warn(self) -> None:
+        for r in CLAUDE_WARNINGS:
+            for repo_wide in (False, True):
+                with self.subTest(read=r, repo_wide=repo_wide):
+                    self.assertEqual(self.refusals(r, repo_wide), [])
+                    in_scope = repo_wide and r in ("sub/.claude/x.txt", ".CLAUDE/x.md")   # not the root `.claude`
+                    self.assertEqual(len(pm.warnings()), 0 if in_scope else 1)
 
     def test_what_cannot_match_them_passes_a_repo_wide_lane(self) -> None:
         for r in NARROW_BUT_SAFE:
@@ -218,14 +238,25 @@ class ReachIntoPapers(unittest.TestCase):
             (repo / "docs" / "spec" / OWN / "a[1].md").write_text("x\n", encoding="utf-8")
             os.symlink(repo / "docs" / "spec", repo / "src" / "papers")
             os.symlink(repo / "docs" / "spec" / OWN, repo / "mine")
+            (repo / ".claude" / "agent-memory").mkdir(parents=True)
+            (repo / ".claude" / "agent-memory" / "a.md").write_text("x\n", encoding="utf-8")
+            (repo / ".claude" / "settings.json").write_text("{}\n", encoding="utf-8")
+            os.symlink(repo / ".claude", repo / "harness")
+            os.symlink(repo / ".claude" / "agent-memory" / "a.md", repo / "note.md")
+            os.symlink(repo / ".claude" / "settings.json", repo / "settings.json")
             paper = repo / "docs" / "spec" / OWN / "spec.md"
             for r in (str(top), str(top.parent), "../meta.d", "../meta.d/docs/spec", str(top / "meta.d"),
-                      "src/papers", "src/papers/", "mine", f"{repo}/.claude/settings.json", f"{repo}/docs/spec"):
+                      "src/papers", "src/papers/", "mine", f"{repo}/.claude", f"{repo}/docs/spec",
+                      "harness", "harness/agent-memory/a.md", "note.md", f"{repo}/note.md"):
                 with self.subTest(read=r):
                     self.assertEqual(len(self.refusals(r, True, at=paper)), 1, pm.warnings())
             for r in (f"docs/spec/{OWN}/a[1].md", f"{repo}/.claude/skills/run-readiness/SKILL.md"):
                 with self.subTest(read=r):
                     self.assertEqual(self.refusals(r, True, at=paper), [])
+            for r in (f"{repo}/.claude/settings.json", "settings.json", "harness/settings.json"):
+                with self.subTest(read=r):
+                    self.assertEqual(self.refusals(r, False, at=paper), [])
+                    self.assertEqual(len(pm.warnings()), 1)
 
 
 class FoldersAndAgentStores(unittest.TestCase):

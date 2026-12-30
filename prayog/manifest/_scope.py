@@ -123,6 +123,8 @@ CHAT_DIRS = {"agent-transcripts", "transcripts", "chats", "chat", "sessions", "h
              "chatsessions"}
 PLAN_DIRS = {"plans", "todos", "tasks", "file-history"}  # under a runtime: its plan notes and saved copies
 MEMORY_DIRS = {"memory", "memories", "agent-memory", "agent-memory-local", "memory-bank"}
+# folders under `.claude` that hold definitions only: no memory, transcript or plan note is kept there
+DEFINITION_DIRS = {"skills", "agents", "commands", "rules", "hooks", "output-styles"}
 
 
 def _spelled(read: str) -> str:
@@ -158,6 +160,7 @@ def _private(flat: str) -> bool:
             return False
         if seg == ".specstory" or (not rest and seg in (".claude", ".cursor", ".codex")) \
                 or set(rest) & (CHAT_DIRS | MEMORY_DIRS) or name.endswith(".jsonl") or rest[:1] == ["projects"] \
+                or (rest and os.path.splitext(name)[0] in MEMORY_DIRS) \
                 or ("skills" not in rest and set(rest) & PLAN_DIRS) or (rest and set(rest[0]) & {"*", "?"}):
             return True
     return False
@@ -250,8 +253,9 @@ def _reaches(segs: list[str], own: str) -> bool:
 
 def _sweeps(read: str, own: str, root: Path | None) -> bool:
     """Whether a read takes in more than the files it names, where that must not happen: a folder or wildcard that
-    reaches into or above a paper tree, above the repo or outside it, and anything under a repo's `.claude`. A
-    path to one file is not judged here."""
+    reaches into or above a paper tree, above the repo or outside it, or into a repo's `.claude` where memory,
+    transcripts or plan notes can lie. A path to one file is judged here
+    only for those, under `.claude`."""
     raw = unquote(read).strip().replace("\\", "/")
     url = URL.match(raw)
     if url:
@@ -287,7 +291,9 @@ def _sweeps(read: str, own: str, root: Path | None) -> bool:
     parts = flat.split("/")
     outside = flat.startswith(("/", "~")) or parts[:2] == ["..", ".."]
     beside = not outside and parts[0] == ".."
-    if not outside and ".claude" in [x.casefold() for x in parts]:
+    low = [x.casefold() for x in parts]
+    claude = not outside and ".claude" in low
+    if claude and _private(flat):   # refused even where a repo-wide scope takes a nested `.claude` in
         return True
     disk = Path(os.path.expanduser(flat)) if outside else root / flat if root else None
     try:
@@ -300,6 +306,9 @@ def _sweeps(read: str, own: str, root: Path | None) -> bool:
         or flat == "/home" or bool(re.fullmatch(r"(?:/home|/Users)/[^/]+|~[^/]*", flat))
     if not (wild or folder):
         return False
+    if claude:
+        rest = low[low.index(".claude") + 1:]
+        return not (rest and (rest[0] in DEFINITION_DIRS or "tool-results" in rest))
     if outside:   # only a runtime's saved copies of command output may be swept out there
         segs = [x.casefold() for x in parts]
         return not ("tool-results" in segs and set(segs[:segs.index("tool-results")]) & RUNTIMES)
@@ -346,9 +355,6 @@ def _matcher(patterns: list[str], own: str, skill: str | None, repo_wide: bool, 
         return (any(fnmatch.fnmatch(r, p) for p in pats) or (repo_wide and in_repo(r)) or (siblings and beside(r)))
 
     matches.named = frozenset(pats)   # a folder or glob the scope names itself is what it says
-    # one file under `.claude` that the scope writes (a skill the step runs, through its link)
-    matches.linked = lambda r: (os.path.normpath(r) == r and not WILD.search(r) and bool(os.path.splitext(r)[1])
-                                and any(p.startswith(".claude/") and fnmatch.fnmatch(r, p) for p in pats))
     return matches
 
 
@@ -360,7 +366,7 @@ def _judge(r: str, matches, own: str, root: Path | None) -> str:
     if target and target not in matches.named and (
             _sweeps(target, own, root) or forbidden_read(target, own) and not matches(target)):
         return "forbidden"
-    if not named and not matches.linked(r) and _sweeps(r, own, root):
+    if not named and _sweeps(r, own, root):
         return "forbidden"
     flat = _spelled(r)
     disguised = not named and flat != r and not matches(flat) and forbidden_read(r, own)

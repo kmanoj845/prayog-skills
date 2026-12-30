@@ -93,12 +93,9 @@ class BuilderReadsTest(Base):
 
     def test_other_skills_and_the_harness_are_not_refused(self) -> None:
         """Outside the scope, but no forbidden kind: listed for the reviewer (test_read_warnings)."""
-        r = "prayog-skills/prayog/rules/papers/task.py"
-        self.assertEqual(self.findings(r), [], r)
-        self.assertFalse(pm.in_read_scope(r, task_lint.FIXED_READS, ID, "build-task"), r)
-        # under .claude, only what the step's scope names
-        for r in (".claude/skills/review-change/SKILL.md", ".claude/skills/open-pr", ".claude/skills/open-pr/**"):
-            self.assertEqual(len(self.findings(r)), 1, r)
+        for r in (".claude/skills/review-change/SKILL.md", "prayog-skills/prayog/rules/papers/task.py"):
+            self.assertEqual(self.findings(r), [], r)
+            self.assertFalse(pm.in_read_scope(r, task_lint.FIXED_READS, ID, "build-task"), r)
 
     def test_the_own_change_review_is_in_scope_and_another_tasks_is_not(self) -> None:
         self.assertEqual(self.findings(f"docs/spec/{ID}/reviews/TSK-W1-01.md"), [])
