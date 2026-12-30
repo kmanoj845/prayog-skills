@@ -159,6 +159,10 @@ A fold that changed the paper (its packet's ids, or an answer given since the ca
 again before the pull request: the check's `Next:` line names `/review-solution`, and that review's pass goes on
 to the pull request. A fold that changed nothing goes to the pull request.
 
+Before you finish a fold, search the whole solution for the wording each folded answer replaces and change every
+place that still says it: the check cannot read the prose for you. Where the answer confirms or changes one the
+impact map records as given by someone acting, correct that line of `docs/impact/{id}.md` in the same commit.
+
 ### Return — after a major judgement of the promoted solution
 
 When the judge found the promoted solution wrong (stage `promoted`, outcome `findings`), it goes back as

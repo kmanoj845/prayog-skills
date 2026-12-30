@@ -178,6 +178,13 @@ decision is refused (`answer-unfolded`, `owner-unfolded`, `review-unfolded`). Id
 is **`outcome: folded`** with the forge baton (§ Forge baton). A fold after a major judgement is refused
 (`fold-after-major`). Validate and end the run as § Promote 6.
 
+A fold that changed the paper (an owner's decision, or a readiness answer given since the candidate) is judged
+again before the pull request: the check's `Next:` line names `/run-readiness`, and that run's pass goes on to the
+pull request. A fold that changed nothing goes to the pull request.
+
+Before you finish a fold, search the whole PRD for the wording each folded answer replaces and change every place
+that still says it: the check cannot read the prose for you.
+
 ### Return — after a major judgement of the promoted PRD
 
 When readiness judged the promoted PRD major (outcome `findings`: handover no, or an answer that changes

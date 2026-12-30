@@ -38,6 +38,8 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
         target = pm.outcome_target(judged_promoted[0], "folded", "fold")   # judged after the fold: go on
     if stage == "write-solution" and outcome == "folded" and pm.rule("papers.solution").fold_changed(path):
         target = "review-solution"   # the fold changed the signed-off paper: judged again, then the pull request
+    if stage == "write-prd" and outcome == "folded" and pm.rule("papers.prd").fold_changed(path):
+        target = "run-readiness"   # the same for the PRD
     if stage == "resolve-spec" and outcome == "pass" \
             and pm.rule("gates.spec").change_requests_open(path.parent / "spec.md"):
         target = "write-spec"   # the owner asked for a change in the review: its author folds it first

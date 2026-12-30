@@ -996,6 +996,21 @@ def owner_unfolded(path: Path, packet: Path) -> list[str]:
     return errs
 
 
+def fold_changed(path: Path) -> list[str]:
+    """What the fold changed in the promoted PRD the judge read: the owner's decisions (only the fold records them),
+    and the readiness answers the chosen candidate had not folded already (given since). Empty: the fold left the
+    paper as it was judged."""
+    m = pm.manifest(path.read_text(encoding="utf-8"))[0] or {} if path.is_file() else {}
+
+    def decided(mm: dict, stage: str) -> set[str]:
+        return {str(d.get("q")) for d in mm.get("decisions") or []
+                if isinstance(d, dict) and d.get("source_stage") == stage and d.get("q")}
+    n = (m.get("promote") or {}).get("chosen_n") if isinstance(m.get("promote"), dict) else None
+    cand = path.parent / path.stem / f"{n}.md"
+    before = pm.manifest(cand.read_text(encoding="utf-8"))[0] or {} if cand.is_file() else {}
+    return sorted(decided(m, "owner") | (decided(m, "readiness") - decided(before, "readiness")), key=pm.id_key)
+
+
 def answered_closes(blocks: list[dict], packet: list[dict]) -> dict[str, tuple[str, str]]:
     """ASM id -> (close, Q id) of the readiness answers: each answered assumption question closes the assumptions it
     targets (item-closes for several), an owner's packet answer to it replaces the provisional one, and a later
