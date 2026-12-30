@@ -114,6 +114,8 @@ judgement of the promoted solution (§ Return).
    reports; never argue with it. The impact map is the superset both
    candidates share: every repo it has in is in candidate 1's order
    (`unordered-repo`).
+   Keep the body (everything outside the manifest) at 110 lines or fewer: the limit is 120
+   (`oversized-solution`), and promote and fold add lines to it.
 
 ### Revise — candidate 1, after its judge sends it back
 

@@ -10,6 +10,13 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_the_solution_writer_leaves_room_under_the_size_limit(self) -> None:
+        """Promote and fold add lines; a candidate at the limit fails the promoted paper."""
+        from prayog.rules.papers import solution
+        text = " ".join((ROOT / "skills" / "write-solution" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertIn(f"{solution.MAX_LINES - 10} lines or fewer", text)
+        self.assertIn(f"the limit is {solution.MAX_LINES}", text)
+
     def test_the_red_team_wrapper_names_both_lanes_that_call_it(self) -> None:
         text = (ROOT / "skills" / "community" / "strategy-red-team" / "SKILL.md").read_text(encoding="utf-8")
         for said in ("/write-prd-red", "/write-solution-red", "docs/solution/{id}/1.md"):
