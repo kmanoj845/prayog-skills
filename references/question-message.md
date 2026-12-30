@@ -59,7 +59,10 @@ only decisions, and facts you cannot check from here, go to a person.
    nothing: on any finding the log is unchanged — fix and run again, never
    edit the log by hand. Before asking, `prayog ask check LOG < body.md`
    runs the same body checks and writes nothing; to correct a recorded
-   question, `prayog ask amend LOG Q<n>` replaces it in place.
+   question, `prayog ask amend LOG Q<n>` replaces it in place. With a LOG,
+   `check` also reads the item's papers: the heading carries the question's
+   `(targets: …)` (`untargeted`, `bad-target`), and each `[assumed: ASM-nn]`
+   is already in the register (`unregistered-assumed`).
 **A governed session** (`prayog session` says `governed`; nobody reads the
 chat): pipe each question's full body, with its meta block and no answer, to
 `prayog ask record LOG --open`, then end the run as a pause — not a stop. The

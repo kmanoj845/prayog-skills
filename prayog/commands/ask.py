@@ -10,7 +10,10 @@ runs questions_lint on the log.
 
   prayog ask check [LOG] < body.md         (before asking: the body alone, as the
                                          person will read it — the same checks
-                                         record runs; nothing is written)
+                                         record runs; with a LOG, also its kind,
+                                         its `(targets: …)` in the heading and
+                                         its [assumed: ASM-nn] entries against
+                                         the item's papers; nothing is written)
   prayog ask record LOG < answered.md
   prayog ask record LOG --open < asked.md   (a pause: the question was asked and
                                          not yet answered; the meta block has
@@ -376,11 +379,27 @@ def packet_head(text: str, rnd: str) -> str:
 
 
 def precheck(args: list[str]) -> int:
-    """`ask check [LOG]`: the body alone, before it is asked — the same body checks record runs."""
+    """`ask check [LOG]`: the body alone, before it is asked — the same body checks record runs. With a LOG at
+    its contract path, also what record's lint reads from the item's papers: the lane's decision kinds, the
+    targets and the assumptions register."""
     log = Path(args[1]) if len(args) > 1 else None
     q, errs = parse(sys.stdin.read())
     if not errs:
-        errs = check(q, q.get("n", next_id(log)) if log is None else next_id(log), BODY)
+        resume = open_block(log, q) if log else None   # asking an open entry: its number and fields stand
+        n = int(resume.group(0)[4:].split()[0]) if resume else next_id(log) if log else q.get("n", next_id(log))
+        if resume:
+            kept = pm.question_blocks(resume.group(0))[0]["fields"]
+            q.update({k: v for k, v in kept.items() if k not in KNOWN and k not in q and k not in BODY})
+        placed = log is not None and pm.artifact_at(log) is not None
+        if placed:
+            text = log.read_text(encoding="utf-8") if log.is_file() else ""
+            q.setdefault("lane", pm.frontmatter(text).get("lane") or pm.producer_lane(log) or "")
+        errs = check(q, n, BODY)
+        if placed:
+            known, register = pm.lane_ids(log)
+            block = {"id": f"Q{n}", "fields": {k: str(v) for k, v in q.items() if k != "options"}}
+            errs += questions_lint.target_problems(block, known, set(pm.check_rows(*pm.contract()["ids"]["checks"])))
+            errs += questions_lint.register_problems(block, register)
     print("FAIL  fix the body before you ask it:" if errs else "PASS  the body is complete; ask it as checked")
     for e in errs:
         print(f"      {e}")

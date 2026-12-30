@@ -301,6 +301,46 @@ class EarlierRound(unittest.TestCase):
             self.assertIn("bad-target: Q1 targets SDC-99", r.stdout)
 
 
+class CheckAgreesWithRecord(unittest.TestCase):
+    """`ask check` refuses, before the question is asked, what `ask record` would refuse of its body."""
+
+    body = BODY.replace("**Decision:** scope", "**Decision:** interface").replace(
+        "round 1, 1 of 2", "round 1, 1 of 2   (targets: SDC-01)")
+
+    def spec_log(self, d: str) -> Path:
+        log = Path(d) / "docs" / "spec" / "INIT-X-001" / "questions.md"
+        log.parent.mkdir(parents=True)
+        (log.parent / "spec.md").write_text('## manifest\n\n```json\n{"decisions": [{"id": "SDC-01"}], '
+                                            '"assumptions": [{"id": "ASM-01"}]}\n```\n', encoding="utf-8")
+        return log
+
+    def check(self, body: str, code: str | None) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = self.spec_log(d)
+            r = run("check", str(log), text=body)
+            if code:
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(code, r.stdout)
+            else:
+                self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertFalse(log.exists())
+
+    def test_a_complete_question_passes(self) -> None:
+        self.check(self.body, None)
+
+    def test_no_target(self) -> None:
+        self.check(self.body.replace("   (targets: SDC-01)", ""), "untargeted: Q1")
+
+    def test_a_target_the_papers_do_not_define(self) -> None:
+        self.check(self.body.replace("SDC-01", "SDC-99"), "bad-target: Q1 targets SDC-99")
+
+    def test_an_assumption_not_in_the_register(self) -> None:
+        self.check(self.body.replace("ASM-01", "ASM-07"), "unregistered-assumed: Q1")
+
+    def test_a_kind_the_logs_lane_does_not_ask(self) -> None:
+        self.check(self.body.replace("** interface", "** contract-scope"), "bad-kind")
+
+
 class RoundNumbering(unittest.TestCase):
     """a log that recorded Q6–Q8 as round 4 after Q5's round 5 is refused."""
 

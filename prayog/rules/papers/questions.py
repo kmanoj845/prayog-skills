@@ -180,12 +180,7 @@ def lint(path: Path, review: bool = True) -> list[str]:
         # an answered question of an earlier round is history: its targets were defined when it was recorded,
         # and a later revise may close them (a settled OPQ is replaced everywhere it was cited)
         settled = qid not in current and not pm.blank(fields.get("answer"))
-        errs += target_problems(q, None if settled else known, rows)
-        errs += [f"unregistered-assumed: {qid} rests on {r['fact']!r} [assumed] — name its entry in the lane "
-                 f"paper's assumptions register (`[assumed: ASM-nn]`, references/assumptions.md); an assumed fact "
-                 f"never disappears with the answer" for r in pm.rests_on(fields.get("rests-on", ""))[0]
-                 if r["status"] == "assumed" and not (pm.id_ok("ASM", r["source"])
-                                                      and (register is None or r["source"] in register))]
+        errs += target_problems(q, None if settled else known, rows) + register_problems(q, register)
         missing = [f for f in pm.contract()["question_fields"] if f not in fields and f not in ("kind", "answered-by")]
         if missing:
             errs.append(f"short-question: {qid} lacks {', '.join(missing)}")
@@ -323,6 +318,16 @@ def target_problems(q: dict, known: set[str] | None, rows: set[str]) -> list[str
         elif known is not None and t not in known:
             errs.append(f"bad-target: {qid} targets {t}, which the item's papers do not define")
     return errs
+
+
+def register_problems(q: dict, register: set[str] | None) -> list[str]:
+    """Each rests-on fact marked `[assumed]` names its entry in the lane paper's assumptions register (register
+    None: a log at no contract path, so only the id's shape is checked)."""
+    return [f"unregistered-assumed: {q['id']} rests on {r['fact']!r} [assumed] — name its entry in the lane "
+            f"paper's assumptions register (`[assumed: ASM-nn]`, references/assumptions.md); an assumed fact "
+            f"never disappears with the answer" for r in pm.rests_on(q["fields"].get("rests-on", ""))[0]
+            if r["status"] == "assumed" and not (pm.id_ok("ASM", r["source"])
+                                                 and (register is None or r["source"] in register))]
 
 
 def resolved_before_promote(path: Path, text: str, blocks: list[dict], g: dict) -> list[str]:
