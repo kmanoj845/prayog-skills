@@ -10,6 +10,12 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_the_red_team_wrapper_names_both_lanes_that_call_it(self) -> None:
+        text = (ROOT / "skills" / "community" / "strategy-red-team" / "SKILL.md").read_text(encoding="utf-8")
+        for said in ("/write-prd-red", "/write-solution-red", "docs/solution/{id}/1.md"):
+            self.assertIn(said, text)
+        self.assertNotIn("One caller, one step", text)
+
     def test_the_intake_commit_allows_for_the_triage_log_before_it(self) -> None:
         text = " ".join((ROOT / "skills" / "write-outline" / "SKILL.md").read_text(encoding="utf-8").split())
         self.assertNotIn("as the first commit on the item's work branch", text)
