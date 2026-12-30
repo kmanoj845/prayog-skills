@@ -105,7 +105,9 @@ class GitHub:
             number=number, head_sha=pr["head"]["sha"], head_ref=pr["head"]["ref"], base_ref=pr["base"]["ref"],
             opener=pr["user"]["login"], labels=[lb["name"] for lb in pr.get("labels") or []],
             commits=[commit_facts(c) for c in self.paginate(self.r(f"/pulls/{number}/commits"))],
-            files=[{"filename": x["filename"], "status": x.get("status", "")}
+            own_head=((pr["head"].get("repo") or {}).get("full_name") or "").lower() == self.repo.lower(),
+            files=[{"filename": x["filename"], "status": x.get("status", ""),
+                    **({"previous_filename": x["previous_filename"]} if x.get("previous_filename") else {})}
                    for x in self.paginate(self.r(f"/pulls/{number}/files"))],
             label_events=[{"event": e.get("event"), "label": (e.get("label") or {}).get("name"),
                            "actor": (e.get("actor") or {}).get("login")} for e in events
