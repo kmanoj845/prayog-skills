@@ -1525,10 +1525,11 @@ bindings:
     #             matches its kind's format, a task or closeout branch merges
     #             into its own item's feature branch, and an integrate head
     #             contains the tip of feature/{id} (gates.integrate.contains).
-    #             The integration branch of the same repo may also go into
+    #             A pin-sync/{id} branch of the same repo may also go into
     #             feature/{id}, only for a harness pin sync: the prayog-skills
-    #             pin moves and nothing changes but it and harness_paths; the
-    #             ruleset's approval is required as for any pull request
+    #             pin moves and nothing changes but it and harness_paths, and
+    #             its head is not the integration branch's tip; the ruleset's
+    #             approval is required as for any pull request
     #   labels    each label the pull request requires (task_gates level,
     #             wave_signoff label) is on it and was applied by someone who
     #             is not an author (independence); a push removes task/verified

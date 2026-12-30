@@ -167,7 +167,9 @@ class HomePathsAreWarnedBeforeTheyAreCommitted(build.Base):
         record = self.record()
         record.write_text(record.read_text(encoding="utf-8") + f"\n{text}\n", encoding="utf-8")
         r = check.check("build-task", build.ID, self.repo, at={"task": "TSK-W1-01"})
-        return [w for w in r["warnings"] if w.startswith("home-path: ")]
+        got = [f["message"] for f in r["findings"] if f["code"] == "home-path"]
+        self.assertTrue(not got or r["verdict"] == "FAIL", r)
+        return got
 
     def test_a_home_directory_path_is_named_by_file_and_line_only(self) -> None:
         for text in ("see /home/someone/code/app", "see /Users/someone/code", r"see C:\Users\someone\code"):

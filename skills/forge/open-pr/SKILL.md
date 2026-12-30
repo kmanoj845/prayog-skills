@@ -119,7 +119,11 @@ papers happens on the branch before you run this skill.
 3. On the pre-drop commit: `prayog check <gate> {id} --json` (NON-NEGOTIABLE
    4, 5 and 7).
 4. Commit the drop (NON-NEGOTIABLE 6) and push.
-5. Create or update the **ready PR**: the title, the description
+5. Before anything is posted, read the title, the description and any file to
+   post: none may hold a home-directory path (`/home/<name>/`, `/Users/<name>/`),
+   which publishes the user's name. Write it from the repo's root or from `~`; a
+   file that holds one is fixed by its author, not posted.
+   Create or update the **ready PR**: the title, the description
    (NON-NEGOTIABLE 12, then 7), the decider team as reviewer (NON-NEGOTIABLE 8).
    When the baton names `handoff.forge.comment-from`, post that file as the
    pull request's first comment (`gh pr comment <n> --body-file <path>`, an

@@ -28,6 +28,7 @@ from prayog.rules.policy import (  # noqa: E402 — the rules, vendored beside t
     classify,
     commit_facts,
     containment,
+    is_pin_sync,
     description,
     evaluate,
     failure_text,
@@ -114,6 +115,8 @@ class GitHub:
                           if e.get("event") in ("labeled", "unlabeled")],
         )
         rules = containment(cfg, classify(f.head_ref, cfg) or {}, base_role(f.base_ref, cfg) or "")
+        if is_pin_sync(cfg, f.head_ref, f.base_ref):
+            rules = [{"branch": cfg["branches"].get("integration")}]
         if rules:
             f.tips = {r["branch"]: tip for r in rules if (tip := self.tip_contained(r["branch"], f.head_sha))}
         f.present = {p for p in wanted_drops(cfg, f.head_ref, f.base_ref) if self.exists(p, f.head_sha)}
