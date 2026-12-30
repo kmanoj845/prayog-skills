@@ -302,6 +302,17 @@ class Lane(LaneFixture):
         self.sol().write_text(self.sol().read_text().replace('"spikes": []', '"spikes": [], "folded": ["Q1"]'))
         self.assertNotIn("owner-unfolded", self.codes(solution_lint.lint(self.sol())))
 
+    def next_after_review(self) -> str:
+        review = self.design / "docs" / "solution" / f"{ID}-review.md"
+        return pm.ending(review, "review-solution", ID, stage="promoted")[0]
+
+    def test_the_next_line_names_the_judge_as_its_brief_does(self):
+        """A sub-agent's brief is exactly /review-solution {id}; a stage word after it is refused leaked-brief."""
+        log = self.design / "docs" / "solution" / f"{ID}-decisions.md"
+        log.write_text(PACKET.format(status="resolved", answer="A — the existing store"))
+        line = pm.next_step("resolve-solution", "pass", ID, path=log)[0]
+        self.assertIn(f"/review-solution {ID} in tst-design, in a new chat", line)
+
     def review(self):
         return self.codes(solution_review_lint.lint(self.design / "docs" / "solution" / f"{ID}-review.md"))
 

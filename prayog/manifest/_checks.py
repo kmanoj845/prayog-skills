@@ -28,7 +28,7 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
     """
     c = pm.contract()
     nodes = c["nodes"]
-    here = here or pm.docs_root(path)
+    here = here or _paper_repo(path)
     target = pm.outcome_target(stage, outcome, at) if stage in c["skills"] else \
         (nodes.get(stage, {}).get("outcomes") or {}).get(outcome)
     if target == "stop" and outcome == "pass":   # the step's own hop ends here; the item goes on in its kind graph
@@ -42,7 +42,8 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
             chain = [f"answer the blocking questions in {questions or 'questions.md'}, then /{stage} {iid}"]
             break
         if kind == "skill":
-            word = _target_stage(stage, at, outcome, target)
+            word = _judge_words(target, path) if target in BRIEFED_JUDGES else \
+                _target_stage(stage, at, outcome, target)
             if not [x for x in chain if x != "/sync-board"]:
                 runs_in = _runs_in(target, here)
                 judged = any(lane.get("judge") == target for lane in c["lanes"].values())
@@ -66,6 +67,27 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
     why += list(notes or [])
     why += [f"also /ground-solution {iid} in {', '.join(others)}"] if others else []
     return ["Next: " + line + " — " + "; ".join(why)]
+
+
+# a judge launched as a sub-agent gets its invocation verbatim (judge_context): the Next line names it the same way
+BRIEFED_JUDGES = ("review-solution", "review-contract")
+
+
+def _judge_words(target: str, path: Path) -> str | None:
+    """What follows the item id in a briefed judge's invocation: the contract for review-contract; never a stage."""
+    if target != "review-contract":
+        return None
+    # the paper's own field first: contracts/{id}-{contract}/ does not split unambiguously by its path
+    cid = (pm.artifact_doc(path) if path.is_file() else {}).get("contract") or pm.path_slots(path).get("contract")
+    return f"--contract {cid}" if cid else None
+
+
+def _paper_repo(path: Path) -> Path:
+    """The repo a paper belongs to: a published contract sits under contracts/, every other paper under docs/."""
+    parts = path.resolve().parts
+    if "docs" not in parts and "contracts" in parts:
+        return Path(*parts[:len(parts) - 1 - parts[::-1].index("contracts")])
+    return pm.docs_root(path)
 
 
 def _graph_next(stage: str, at: str | None, iid: str, here: Path) -> str | None:

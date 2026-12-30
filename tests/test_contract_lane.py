@@ -110,6 +110,11 @@ class Lane(unittest.TestCase):
     def codes(self, errs):
         return [e.split(":")[0] for e in errs if not e.startswith("bad-stamp")]
 
+    def test_the_next_line_names_the_contract_judge_as_its_brief_does(self):
+        """A sub-agent's brief is exactly /review-contract {id} --contract CTR-nn, run in the provider repo."""
+        line = pm.ending(self.api / f"contracts/{ID}-CTR-01/v2/contract.md", "write-contract", ID)[0]
+        self.assertIn(f"/review-contract {ID} --contract CTR-01 in tst-api, in a new chat", line)
+
     def test_a_contract_and_its_review_name_their_code_access(self):
         """#245: a contract reads its consumers' code; the paper and its review name the source."""
         review = self.api / "docs" / "contracts" / ID / "CTR-01-review.md"
