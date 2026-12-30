@@ -49,7 +49,10 @@ lane's (§ When the owner resolves).
    than `decision_packet.cap` opens the packet with a `scope-change` question
    that recommends a smaller phase (`packet-over-cap`). That one opening entry
    was answered nowhere, so it carries no `from` or `provisional`; record it
-   first. It is accepted so only when the cycle's other owner decisions (those
+   first. It offers two options: the **recommended one is the smaller
+   phase**, the other keeps the full scope. Only choosing the smaller phase (or
+   answering in the owner's own words) is a changed answer; keeping the scope
+   confirms the item as it stands. It is accepted so only when the cycle's other owner decisions (those
    already written, and the `ask: always` ones answered for the owner and not
    yet written) are over the cap; every other rule holds for it.
 5. **The owner resolves it** (`prayog check <the resolve step> {id}` validates

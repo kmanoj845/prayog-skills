@@ -1,6 +1,10 @@
 """Over the decision cap, the packet's one opening scope-change entry is a question of its own: it needs no `from`
-or `provisional`. Nothing else is relaxed."""
+or `provisional`. Its recommended option is the smaller phase, the only answer that changes the item. Nothing else
+is relaxed."""
+import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from prayog import manifest as pm  # noqa: E402
+from prayog.rules.papers import readiness as readiness_lint  # noqa: E402
 
 ID = "INIT-TST-001"
 CAP = pm.contract()["decision_packet"]["cap"]
@@ -86,6 +91,37 @@ class OpeningScopeEntry(unittest.TestCase):
     def test_only_one_entry(self):
         self.assertEqual(self.unsourced(self.problems(scope(1), scope(2), *self.others(CAP + 1, start=3))), ["Q2"])
 
+    def test_a_round_spelled_another_way_is_the_same_round(self):
+        for again in ("01", "001", "1.0"):
+            errs = self.problems(scope(1), scope(2, rnd=again), *self.others(CAP + 1, start=3))
+            self.assertEqual(self.unsourced(errs), ["Q2"], again)
+
+    def test_an_entry_of_a_round_spelled_another_way_still_counts(self):
+        text = entry(2, rnd="01", answer="")
+        self.assertEqual(pm.packet_status(pm.question_blocks(text), 1), "awaiting-owner")
+        errs = self.problems(scope(), *self.others(CAP + 1, rnd="01"))
+        self.assertEqual(self.unsourced(errs), [])
+
+    def test_only_cutting_to_the_smaller_phase_changes_the_item(self):
+        def changed(**kw) -> bool:
+            return pm.packet_changed(pm.question_blocks(scope(**kw))[0])
+        rec = "B — fewer decisions at once"
+        self.assertTrue(changed(recommendation=rec, answer="B — a smaller phase"))
+        self.assertFalse(changed(recommendation=rec, answer="A — all of it"))
+        self.assertTrue(changed(recommendation=rec, answer="only reading, then the rest"))  # not identifiable
+        self.assertTrue(changed(recommendation=rec, answer="", **{"send-back": "say more"}))
+        self.assertFalse(changed(recommendation=rec, answer=""))
+
+    def test_the_opening_entry_offers_the_smaller_phase_or_all_of_it(self):
+        options = ("- options:\n\n| | Choice | Pros | Cons |\n|---|---|---|---|\n| **A** | smaller | a | b |\n"
+                   "| **B** | all | a | b |\n")
+        third = options + "| **C** | smaller still | a | b |\n"
+        self.assertEqual(self.problems_of(scope() + options), [])
+        self.assertTrue(self.problems_of(scope() + third))
+
+    def problems_of(self, first: str) -> list[str]:
+        return [e for e in self.problems(first, *self.others(CAP + 1)) if e.startswith("bad-packet-opening")]
+
     def test_only_a_scope_change(self):
         for kind in ("spec-assumption", "budget", "shape", "scope", ""):
             errs = self.problems(scope(kind=kind), *self.others(CAP + 1))
@@ -139,6 +175,46 @@ class OpeningScopeEntry(unittest.TestCase):
         r = record()
         self.assertNotIn("bad-packet-entry", r.stdout)
         self.assertIn("## Q1", self.packet.read_text(encoding="utf-8"), r.stdout)
+
+
+class ReadinessAfterTheOpeningAnswer(unittest.TestCase):
+    """Downstream: keeping the full scope lets a correct run go on; only the cut reshapes."""
+    FX = ROOT / "tests" / "fixtures" / "readiness" / "good-owner-resolved"
+    ITEM = "INIT-FX-030"
+
+    def next_step(self, answer: str | None, action: str) -> list[str]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ws = Path(tmp.name) / "ws"
+        shutil.copytree(self.FX, ws)
+        report = ws / "docs" / "readiness" / self.ITEM / "report.md"
+        if answer:
+            packet = report.with_name("decisions.md")
+            head, sep, rest = packet.read_text(encoding="utf-8").partition("## Q1")
+            rest = re.sub(r"^## Q(\d+)", lambda m: f"## Q{int(m.group(1)) + 1}", sep + rest, flags=re.M)
+            opening = ("## Q1 — A smaller phase · round 1, 1 of 3\n\n- question: Build less first?\n"
+                       "- recommendation: A — fewer decisions at once\n- options:\n\n"
+                       "| option | text | pros | cons |\n|---|---|---|---|\n"
+                       "| **A** | A smaller phase | fewer decisions | later work |\n"
+                       "| **B** | All of it | one phase | a long packet |\n\n- raiser: product-manager\n"
+                       f"- blocks: true\n- kind: scope-change\n- answer: {answer}\n- answered-by: owner\n"
+                       "- round: 1\n- applies-to: 1\n\n")
+            packet.write_text(head + opening + rest, encoding="utf-8")
+        text = report.read_text(encoding="utf-8")
+        block = re.search(r"```json\n(.*?)\n```", text, re.S)
+        m = json.loads(block.group(1))
+        m["recommend"]["action"] = action
+        m["recommend"]["n"] = None if action == "reshape" else m["recommend"]["n"]
+        report.write_text(text[:block.start(1)] + json.dumps(m, indent=2) + text[block.end(1):], encoding="utf-8")
+        return [e for e in readiness_lint.lint(report) if e.startswith("wrong-next-step")]
+
+    def test_keeping_the_full_scope_lets_the_run_go_on(self):
+        self.assertEqual(self.next_step(None, "handover"), [])
+        self.assertEqual(self.next_step("B — All of it", "handover"), [])
+
+    def test_cutting_to_the_smaller_phase_reshapes(self):
+        self.assertTrue(self.next_step("A — A smaller phase", "handover"))
+        self.assertEqual(self.next_step("A — A smaller phase", "reshape"), [])
 
 
 if __name__ == "__main__":

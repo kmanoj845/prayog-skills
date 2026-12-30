@@ -72,6 +72,8 @@ A decision packet (a gate's `packet` artifact, contract decision_packet) also:
                        an owner decision (ask: always) that does not hold the packet
                        (blocks: true): only on-fail defaults are accepted together
   roots-not-first      a root decision (decision_packet.roots) after another entry
+  bad-packet-opening   the opening scope-change entry offers more than two options (the recommended smaller
+                       phase, and the full scope)
   packet-over-cap      more owner decisions than decision_packet.cap and the packet does
                        not open with a scope-change question recommending a smaller phase
   send-back-limit      a send-back past decision_packet.send_backs (the way out is the

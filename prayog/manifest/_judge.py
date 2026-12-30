@@ -8,7 +8,7 @@ from prayog import manifest as pm
 
 __all__ = [
     'PACKET_REF', 'PACKET_HEAD', 'REVIEW_FROM', 'packet_artifacts', 'node_packet', 'packet_header',
-    'packet_cycle', 'packet_current', 'packet_status', 'chosen_option', 'packet_changed', 'lane_answers',
+    'packet_cycle', 'packet_round', 'packet_current', 'packet_status', 'chosen_option', 'packet_changed', 'lane_answers',
     'owner_answers_owed', 'lane_packet', 'packet_resolver', 'owner_unresolved', 'review_unresolved', 'unresolved_before_judged', 'packet_owed', 'packet_unfolded', 'packet_problems', 'acceptance_problems', 'judge_rows', 'reason_problems',
     'judge_close', 'chosen_close', 'source_files', 'JUDGE_BRIEF', 'brief_ok',
     'judge_context', 'item_closes', 'per_item', 'answered_by_problems', 'checker_answered',
@@ -46,9 +46,15 @@ def packet_cycle(header: dict) -> int:
     return int(header["cycle"]) if str(header.get("cycle", "")).isdigit() else 0
 
 
+def packet_round(fields: dict) -> int | None:
+    """An entry's round as a number, however it is spelled (`01`, `1.0`); None when it starts with none."""
+    m = re.match(r"\d+", str(fields.get("round", "")).strip())
+    return int(m.group(0)) if m else None
+
+
 def packet_current(blocks: list[dict], cycle: int) -> list[dict]:
     """The entries of the packet's current cycle (each cycle is one round of the log)."""
-    return [b for b in blocks if str(b["fields"].get("round", "")).strip() == str(cycle)]
+    return [b for b in blocks if packet_round(b["fields"]) == cycle]
 
 
 def packet_status(blocks: list[dict], cycle: int) -> str:
@@ -67,14 +73,24 @@ def chosen_option(text: str) -> str:
     return m.group(1) if m else ""
 
 
+def _unsourced_scope(fields: dict) -> bool:
+    """The shape of the opening over-the-cap entry: a scope-change answered nowhere before the packet."""
+    return fields.get("kind") == "scope-change" and pm.blank(fields.get("from")) and pm.blank(fields.get("provisional"))
+
+
 def packet_changed(entry: dict) -> bool:
-    """The owner's answer is not the provisional one: another option, their own words, or a send-back."""
+    """The owner's answer is not the provisional one: another option, their own words, or a send-back. The opening
+    scope-change entry has no provisional one: its recommended option is the smaller phase, and only choosing that
+    (or words of their own, which name no option) changes the item; its other option keeps the scope."""
     f = entry["fields"]
     if not pm.blank(f.get("send-back")):
         return True
     if pm.blank(f.get("answer")):
         return False
     mine = chosen_option(f.get("answer"))
+    if _unsourced_scope(f):
+        cut = chosen_option(f.get("recommendation"))
+        return not mine or not cut or mine == cut
     return not mine or mine != chosen_option(f.get("provisional"))
 
 
@@ -170,16 +186,15 @@ def opening_scope_entries(path: Path, blocks: list[dict], cycle: int) -> set[str
     slots = pm.path_slots(path)
     gate = next((g for g, a in packet_artifacts().items() if a == pm.artifact_at(path)), None)
     for b in blocks:
-        rnd = str(b["fields"].get("round", "")).strip()
-        if rnd in seen:
+        f = b["fields"]
+        rnd = packet_round(f)
+        if rnd is None or rnd in seen:
             continue
         seen.add(rnd)
-        f = b["fields"]
-        if f.get("kind") != "scope-change" or not pm.blank(f.get("from")) or not pm.blank(f.get("provisional")):
+        if not _unsourced_scope(f):
             continue
-        n = sum(1 for x in blocks if x is not b and str(x["fields"].get("round", "")).strip() == rnd
-                and _owner_choice(x))
-        if rnd == str(cycle) and gate and slots.get("id"):
+        n = sum(1 for x in blocks if x is not b and packet_round(x["fields"]) == rnd and _owner_choice(x))
+        if rnd == cycle and gate and slots.get("id"):
             written = {x["fields"].get("from") for x in blocks}
             n += sum(1 for a in owner_answers_owed(pm.docs_root(path), slots["id"], pm.contract()["gate_lanes"][gate],
                                                    slots.get("contract") or "")
@@ -215,6 +230,9 @@ def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
     opening = opening_scope_entries(path, blocks, cycle)
     for b in blocks:
         f, qid = b["fields"], b["id"]
+        if qid in opening and len(b["options"]) > 2:
+            errs.append(f"bad-packet-opening: {qid} offers two options, the smaller phase (the recommended one) and "
+                        f"the full scope — with more, which answers keep the scope cannot be told")
         review = REVIEW_FROM.match(str(f.get("from", "")))   # the owner's review: asked, never answered for them
         if not review and qid not in opening and (not PACKET_REF.match(str(f.get("from", ""))) or pm.blank(f.get("provisional"))):
             errs.append(f"bad-packet-entry: {qid} names `from` (the question it was answered in: `<artifact> Q<n>`) "
