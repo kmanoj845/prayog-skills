@@ -137,7 +137,8 @@ def check_work_manifest(wm: dict, own: str, repo: Path, spec_secs: dict, prd_sec
     made: set[str] = set()
     for tid in order:
         planned[tid] = set(made)
-        made |= {f.get("path") for f in tasks[tid].get("files") or [] if isinstance(f, dict) and f.get("action") == "create"}
+        made |= {f.get("path") for f in tasks[tid].get("files") or [] if isinstance(f, dict)
+                 and f.get("action") == "create" and "*" not in str(f.get("path"))}   # a name not known yet
     for tid, t in tasks.items():
         exists = lambda rel: (repo / rel).exists() or rel in planned[tid]  # noqa: E731
         if pm.blank(t.get("title")) or pm.blank(t.get("kind")):
@@ -149,6 +150,8 @@ def check_work_manifest(wm: dict, own: str, repo: Path, spec_secs: dict, prd_sec
             path, action = (f or {}).get("path"), (f or {}).get("action")
             if action not in pm.vocab("file_action") or not inside(path):
                 errs.append(f"bad-file-action: {tid} file {path!r} action {action!r}")
+            elif "*" in path and pm.wildcard_problem(path, action):
+                errs.append(f"bad-file-action: {tid} file {path!r}: {pm.wildcard_problem(path, action)}")
             elif action == "create" and (repo / path).exists():
                 errs.append(f"bad-file-action: {tid} creates {path}, which already exists")
             elif action != "create" and not exists(path):
@@ -169,7 +172,8 @@ def check_work_manifest(wm: dict, own: str, repo: Path, spec_secs: dict, prd_sec
             errs.append(f"thin-context: {tid} modifies {missing} but its context code-paths omit them")
         for p in (ctx.get("code-paths") or []) + (ctx.get("adrs") or []):
             if not inside(p) or not exists(p):
-                creates = {f.get("path") for f in t.get("files") or [] if f.get("action") == "create"}
+                creates = {f.get("path") for f in t.get("files") or [] if f.get("action") == "create"
+                           and "*" not in str(f.get("path"))}
                 if p not in creates:
                     errs.append(f"thin-context: {tid} context path {p!r} does not exist")
         if not ctx.get("spec-sections"):

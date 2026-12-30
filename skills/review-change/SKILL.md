@@ -92,7 +92,8 @@ Follow these steps in order. They are not advice.
      diff; a missing or implausible record is a blocking finding (cases that
      name no fault are not held to this);
    - nothing outside the task's declared files (an answered `task-scope`
-     deviation aside); anything else is a finding against the record.
+     deviation aside; a `create` entry with `*` in its file name is one new file
+     in that folder, never two); anything else is a finding against the record.
    The curated `two-axis-review` skill (`skills/community/two-axis-review/`),
    when the programme mounts it, may run the Standards and Spec axes; use its
    report as input, keep its findings-only rule, and tie each finding you

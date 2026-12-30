@@ -13,7 +13,7 @@ from prayog import manifest as pm
 __all__ = [
     'HARNESS', 'HARNESS_PATHS', 'harness_problem', 'SKILL_READS', 'NEVER_READ', 'other_item_paper',
     'read_scope', 'in_read_scope', 'forbidden_read', 'DESIGN_READS', 'consumer_reads', 'code_access_problems', 'design_reads', 'code_excluded', 'read_back',
-    'search_code', 'citation_problems', 'has_product_code',
+    'search_code', 'citation_problems', 'has_product_code', 'wildcard_problem', 'wildcard_matches',
 ]
 
 
@@ -352,6 +352,32 @@ def has_product_code(repo: Path) -> bool:
     return any(not (code_excluded(p) or (p + "/").startswith(NOT_PRODUCT)   # a submodule is listed by its bare name
                     or ("/" not in p and (p.startswith(".") or p.endswith(".md"))))
                for p in out.splitlines())
+
+
+def wildcard_problem(path: str, action: str) -> str:
+    """Why this declared task file may not use `*` ('' when it may): only in the file name of a `create` entry, in a
+    folder spelled plainly that holds neither papers nor setup. Every other character is read as itself."""
+    folder, _, name = path.rpartition("/")
+    segs = folder.casefold().split("/") if folder else []
+    if action != "create":
+        return "only a create entry takes *"
+    if "*" in folder or "**" in name:
+        return "* stands in the file name only, never for a folder"
+    if folder and (os.path.normpath(folder) != folder or folder.startswith(("/", "~")) or ".." in segs):
+        return "the folder is spelled plainly, inside this repo"
+    if any(s.startswith(".") or s == HARNESS for s in segs) or (segs and segs[0] + "/" in NOT_PRODUCT):
+        return "a folder of papers or setup takes no *"
+    return ""
+
+
+def wildcard_matches(pattern: str, path: str) -> bool:
+    """`path` is a file in the pattern's own folder whose name the pattern's name matches (`*`: any run of
+    characters, never a leading dot)."""
+    folder, _, name = pattern.rpartition("/")
+    got_folder, _, got = path.rpartition("/")
+    if got_folder != folder or "*" in got or (got.startswith(".") and not name.startswith(".")):
+        return False
+    return re.fullmatch(".*".join(re.escape(x) for x in name.split("*")), got) is not None
 
 
 def code_excluded(path: str) -> bool:

@@ -19,7 +19,9 @@ Findings:
   bad-task            the task id is malformed or differs from the file name
   unknown-task        the task is not in the work-manifest
   out-of-scope-file   a file outside the task's declared files (its case tests
-                      are in scope; a task-scope deviation may add files)
+                      are in scope; a task-scope deviation may add files);
+                      or a `*` entry that does not name exactly one file the
+                      task created (_generated)
   bad-case            a case the task does not cover
   untested-case       a case the task covers has no test in the record
   missing-case-test   the test file is not there (wherever the team keeps its
@@ -150,8 +152,25 @@ def earlier_creates(repo: Path, iid: str, task: str) -> list[str]:
             before.add(d)
             todo += tasks[d].get("depends_on") or []
     before.discard(task)
-    return sorted({str(f.get("path")) for tid in before for f in tasks[tid].get("files") or []
-                   if isinstance(f, dict) and f.get("action") == "create" and f.get("path")})
+    out: set[str] = set()
+    for tid in before:
+        for f in tasks[tid].get("files") or []:
+            if not (isinstance(f, dict) and f.get("action") == "create" and f.get("path")):
+                continue
+            path = str(f["path"])
+            if "*" not in path:
+                out.add(path)
+                continue
+            # a generated name: the one file that task's record lists for it, never the pattern (a read pattern
+            # would take in every folder under it)
+            record = repo / "docs" / "spec" / iid / "tasks" / f"{tid}.md"
+            m = pm.manifest(record.read_text(encoding="utf-8"))[0] if record.is_file() else None
+            named = {str((x or {}).get("path")) for x in tasks[tid].get("files") or []}
+            got = [str(x) for x in (m or {}).get("files") or []
+                   if str(x) not in named and pm.wildcard_matches(path, str(x))]
+            if not pm.wildcard_problem(path, "create") and len(got) == 1:
+                out.add(got[0])
+    return sorted(out)
 
 
 def wave_needs(repo: Path, iid: str, task: str) -> list[str]:
@@ -238,6 +257,55 @@ def _own_checkout(repo: Path) -> bool:
     return bool(top) and Path(top).resolve() == repo.resolve()
 
 
+def _not_new(repo: Path, iid: str, f: str, commits: list) -> str:
+    """'' when the task created `f`: committed, by the record's own commits, and not on the item's feature branch or
+    the integration branch where this branch left them. What cannot be told from git is not taken as new."""
+    if not _own_checkout(repo):
+        return "this is no checkout, so it cannot be shown to be new"
+    if (repo / f).is_symlink() or not (repo / f).is_file() or _git(repo, "cat-file", "-e", f"HEAD:{f}").returncode:
+        return "it is not a committed file"
+    added = _git(repo, "log", "--full-history", "--no-renames", "--diff-filter=A", "--format=%H", "HEAD", "--",
+                 f":(literal){f}").stdout.split()
+    shas = [str(c) for c in commits if SHA.match(str(c))]
+    if not added or not all(any(a.startswith(c) for c in shas) for a in added):
+        return "a commit that added it is not in the record's commits"
+    refs = [r for r in (f"origin/{base(iid)}", base(iid))
+            if not _git(repo, "rev-parse", "--verify", "-q", f"{r}^{{commit}}").returncode]
+    if not refs:
+        return f"there is no {base(iid)} to show it is new against"
+    try:
+        refs.append(pm.integration_ref(repo))
+    except pm.IntegrationError:
+        pass
+    for ref in refs:
+        fork = _git(repo, "merge-base", "HEAD", ref).stdout.strip()
+        if not fork or not _git(repo, "cat-file", "-e", f"{fork}:{f}").returncode:
+            return f"it was already on {ref}"
+    return ""
+
+
+def _generated(repo: Path, iid: str, task: str, spec: dict, files: list[str], named: set[str],
+               commits: list) -> tuple[list[str], set[str]]:
+    """(refusals, files) for the task's `*` entries: each names exactly one file of the record, one this task made.
+    A file the task declares or a deviation adds by name is not what a `*` stands for."""
+    errs, out = [], set()
+    for entry in spec.get("files") or []:
+        path, action = str((entry or {}).get("path")), str((entry or {}).get("action"))
+        if "*" not in path:
+            continue
+        why = pm.wildcard_problem(path, action)
+        if not why:
+            got = sorted({f for f in files if f not in named and pm.wildcard_matches(path, f)})
+            why = f"it matches {len(got)} of the record's files ({', '.join(got) or 'none'}), not exactly one" \
+                if len(got) != 1 else _not_new(repo, iid, got[0], commits)
+            if not why:
+                out.add(got[0])
+                continue
+            why = f"{', '.join(got)}: {why}" if len(got) == 1 else why
+        errs.append(f"out-of-scope-file: {task}'s {path} takes no file — {why}")
+    return errs, out
+
+
 def _deviations(m: dict) -> tuple[list[str], set[str]]:
     errs, extra = [], set()
     for d in m.get("deviations") if isinstance(m.get("deviations"), list) else []:
@@ -286,10 +354,16 @@ def lint(path: Path) -> list[str]:
     if not files:
         errs.append("bad-manifest: files lists every file the task touched")
     declared = {str((f or {}).get("path")) for f in spec.get("files") or [] if isinstance(f, dict)}
+    entries = ", ".join(sorted(declared))
+    declared = {p for p in declared if "*" not in p}
+    made_errs, made = _generated(repo, iid, task, spec, files, declared | extra,
+                                 m.get("commits") if isinstance(m.get("commits"), list) else [])
+    errs += made_errs
+    declared |= made
     case_tests = {str(c.get("test") or "").split("::", 1)[0] for c in m.get("cases") or [] if isinstance(c, dict)}
     for f in files:
         if f not in declared | extra | case_tests:
-            errs.append(f"out-of-scope-file: {f} is not in {task}'s files ({', '.join(sorted(declared))}); "
+            errs.append(f"out-of-scope-file: {f} is not in {task}'s files ({entries}); "
                         f"ask a task-scope question, or re-open the spec for a bigger change")
 
     need = task_cases(repo, iid, task)
