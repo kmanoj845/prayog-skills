@@ -503,6 +503,61 @@ class TaskGateTest(Base):
         run("add", "."); run("commit", "-qm", "the review file, touched")
         self.assertEqual(len(refused()), 1)
 
+    def history(self):
+        """The fixture as a git checkout without a review file; (run git, commit all and give the gate's facts)."""
+        run = lambda *a: subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
+                                         "user.email=t@example.com", *a], capture_output=True, text=True, check=True)
+        recorded = (task_lint.pm.manifest((self.repo / REC).read_text(encoding="utf-8"))[0] or {})["commits"]
+        review = self.repo / REC.replace("/tasks/", "/reviews/")
+        text = review.read_text(encoding="utf-8")
+        review.unlink()
+        run("init", "-q", "-b", "initiative/INIT-SHOP-012-TSK-W1-01")
+        run("add", "."); run("commit", "-qm", "the task")
+
+        def facts(message: str = "") -> dict:
+            if message:
+                run("add", "-A"); run("commit", "-qm", message)
+            head = run("rev-parse", "HEAD").stdout.strip()
+            out = copy.deepcopy(HAPPY)
+            out["headRefOid"] = head
+            out["commits"] = [dict(c, oid=o) for c, o in zip(out["commits"] * 2, [*recorded, head])]
+            out["reviews"] = [dict(r, commit={"oid": head}) for r in out["reviews"]]
+            return out
+        return review, text, facts
+
+    def test_deleting_the_review_file_does_not_clear_the_block(self) -> None:
+        review, text, facts = self.history()
+        self.assertNotIn("stale-review", codes(self.gate(facts())))
+        review.write_text(text, encoding="utf-8")
+        facts("the review")
+        review.unlink()
+        found = self.gate(facts("the review file, deleted"))
+        self.assertIn("stale-review", codes(found), found)
+
+    def test_a_posted_review_without_its_file_is_refused(self) -> None:
+        """A rewritten history leaves no commit of the file; the review posted on the pull request remains."""
+        _, _, facts = self.history()
+        body = "Findings.\n\n```yaml\nreview-change:\n  item: INIT-SHOP-012\n  task: {}\n  head: abcdef1\n```\n"
+        posted = lambda task: {"author": {"login": "rev-d"}, "state": "COMMENTED", "body": body.format(task)}  # noqa: E731
+        got = facts()
+        got["reviews"].append(posted("TSK-W1-02"))
+        self.assertNotIn("stale-review", codes(self.gate(got)))
+        got["reviews"].append(posted("TSK-W1-01"))
+        self.assertIn("stale-review", codes(self.gate(got)))
+
+    def test_a_clone_that_cannot_say_whether_a_review_existed_is_refused(self) -> None:
+        review, text, facts = self.history()
+        review.write_text(text, encoding="utf-8")
+        facts("the review")
+        review.unlink()
+        got = facts("the review file, deleted")
+        clone = self.tmp / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", self.repo.as_uri(), str(clone)], check=True,
+                       capture_output=True)
+        self.repo = clone   # no forge to ask: the fixture has no remote on one
+        found = self.gate(got)
+        self.assertIn("stale-review", codes(found), found)
+
     def test_author_who_verifies_is_refused(self) -> None:
         facts = copy.deepcopy(HAPPY)
         facts["labelEvents"][0]["actor"] = "dev-c"
