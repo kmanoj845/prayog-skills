@@ -304,7 +304,9 @@ Never record `owner` for an answer the reply says someone else gave.
 **A question that adds a contract** the signed PRD does not name says in its
 meta which option adds which id (`adds: A=CTR-02`, more as
 `A=CTR-02 CTR-03`): only the owner's choice of such an option adds it
-(`untraced-contract`); an answer in their own words adds nothing.
+(`untraced-contract`); an answer in their own words adds nothing. `adds:` holds
+that form and nothing else. An answer chooses an option only as the letter alone
+or `A — …` / `A. …`; anything else is read as the person's own words.
 
 **An answer the owner brings.** When the owner replies that the answer is an
 outside party's (legal, operations, a vendor, a council) and they will bring

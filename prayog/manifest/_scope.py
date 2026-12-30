@@ -78,10 +78,11 @@ NEVER_READ = ["prayog-skills/*", ".claude/*", ".cursor/*", ".agents/*", ".harnes
 SKILL_LINK = re.compile(r"^(?:\.claude|\.cursor|\.agents|\.harness)/skills/([^/]+)/(.+)$")
 
 
-def canonical_read(r: str, skill: str | None) -> str:
+def canonical_read(r: str, skill: str | None, root: Path | None = None) -> str:
     """A read through a runtime's link to the skill's own package is the harness path it links to: the scope
     judges the file, not the path the runtime opened it by (walk 216, R76)."""
-    m = SKILL_LINK.match(r) if skill else None
+    m = SKILL_LINK.match(os.path.normpath(r.removeprefix(f"{root.resolve()}/") if root else r)) \
+        if skill and r else None
     return f"prayog-skills/skills/{skill}/{m.group(2)}" if m and m.group(1) == skill else r
 
 
@@ -173,12 +174,10 @@ def forbidden_read(read: str, own: str) -> bool:
         return True
     arts = pm.contract()["artifacts"]
     own_cf, others, mine = own.casefold(), False, False
-    folders = {"docs"}
     for name, spec in arts.items():
         tpl = str(spec.get("path") or "")
         if "{id}" not in tpl:
             continue
-        folders.add(tpl[:tpl.index("{")].rstrip("/"))
         folder = tpl[:tpl.rindex("/")] if "{task}" in tpl or "reviews/" in tpl else ""
         for t, rx in ((tpl, _template_rx(tpl)), (folder, _template_rx(folder) if folder else "")):
             m = re.search("(?:^|/)" + rx + "(?=/|$)", flat, re.I) if t else None
@@ -202,40 +201,113 @@ def forbidden_read(read: str, own: str) -> bool:
     named = re.findall(rf"(?<![A-Za-z0-9])(?:{'|'.join(sorted(kinds))})-[A-Za-z0-9]+-\d+(?:-\d{{3}})?(?!\d)", flat)
     if any(n.casefold() != own_cf for n in named):
         return True
-    # a whole paper folder, or a glob over one, reads every item's papers
-    here = re.sub(r"^(?:\.\./[^/]+/|[~/].*?/(?=(?:docs|contracts)(?:/|$)))", "", flat)
-    if here.casefold() in folders:
-        return True
-    if "*" in here or "?" in here:
-        samples = [pm.PLACEHOLDER.sub(lambda m: "INIT-ZZZ-999" if m.group(1) == "id" else "1", str(a.get("path")))
-                   for a in arts.values() if "{id}" in str(a.get("path") or "")]
-        return any(fnmatch.fnmatch(x, here) for x in samples)
-    return False
+    return _sweeps(read, own, None)
 
 
-def _takes_in(read: str, own: str, root: Path | None) -> bool:
-    """Whether a folder or glob takes in task records or review files, this item's own included: the whole repo, a
-    clone, home, or any folder above one of those papers. A path to one file never does."""
-    flat = _spelled(read)
-    if root:
-        top = str(root.resolve())
-        flat = "." if flat == top else flat.removeprefix(top + "/")
-    here = re.sub(r"^(?:\.\./[^/]+/|[~/].*?/(?=(?:docs|contracts)(?:/|$)))", "", flat)
-    clone = re.fullmatch(r"\.\./[^/]+", here) and not re.search(r"\.[A-Za-z0-9]+$", here)   # not ../CLAUDE.md
-    if here in (".", "..") or clone or re.fullmatch(r"(?:~|/)(?:/?\*+)*", flat):
-        return True
-    here = here.casefold()
-    if not here:
-        return False
+# the trees that hold items' papers; paper files end in these
+PAPER_TREES = {"docs", "contracts"}
+PAPER_EXTS = {".md", ".yaml", ".yml"}
+WILD = re.compile(r"[*?]")
+BRACKETS = re.compile(r"\[[^/]*\]|\{[^/]*(?:,|\.\.)[^/]*\}")   # wildcards, unless a file is named so
+URL = re.compile(r"(?!file:)[A-Za-z][A-Za-z0-9+.-]+://")
+FORGE = re.compile(r"[^/:$~]*(?:/[^/:]*)?:(.*)")                 # a forge's `owner/name:path`
+VARIABLE = re.compile(r"\$(?:\{(\w+)\}|([A-Z_][A-Z0-9_]*|\())")   # ${x}, $HOME, $(…); never a `$id` file name
+
+
+def _could_hold(prefix: list[str], own: str) -> bool:
+    """Whether the folder `prefix` (from a paper tree down) can hold a task record, a review or another item's
+    paper: judged against every contract path with {id}, never against sample names."""
     for name, spec in pm.contract()["artifacts"].items():
-        if not (name == "task-record" or name.endswith("-review") or name in REVIEW_PAPERS):
+        tpl = str(spec.get("path") or "").split("/")
+        if "{id}" not in "/".join(tpl) or len(tpl) <= len(prefix):
             continue
-        for iid in (own, "INIT-ZZZ-999"):
-            paper = pm.PLACEHOLDER.sub(lambda m: iid if m.group(1) == "id" else
-                                       "TSK-W9-99" if m.group(1) == "task" else "1", str(spec.get("path"))).casefold()
-            if ("*" in here or "?" in here) and fnmatch.fnmatch(paper, here) or paper.startswith(here + "/"):
-                return True
+        if not all(re.fullmatch(_template_rx(t), p, re.I) for t, p in zip(tpl, prefix)):
+            continue
+        at = next(i for i, t in enumerate(tpl) if "{id}" in t)
+        if at >= len(prefix) or name == "task-record" or name.endswith("-review") or name in REVIEW_PAPERS:
+            return True
+        seg, me = prefix[at].casefold(), own.casefold()
+        if not (seg == me or ("{id}-{" in tpl[at] and seg.startswith(me + "-"))):
+            return True
     return False
+
+
+def _reaches(segs: list[str], own: str) -> bool:
+    """Whether a folder or wildcard path inside a repo reaches into or above a paper tree far enough to take in a
+    record, a review or another item's paper. In doubt, it does."""
+    if not segs or segs == ["."]:
+        return True
+    wild = next((i for i, x in enumerate(segs) if WILD.search(x) or BRACKETS.search(x)), len(segs))
+    if wild == 0:   # from the root: only a root file name of a kind no paper has
+        ext = os.path.splitext(segs[0])[1].casefold()
+        return not (len(segs) == 1 and "**" not in segs[0] and ext and ext not in PAPER_EXTS
+                    and not (WILD.search(ext) or BRACKETS.search(ext)))
+    tree = next((i for i, x in enumerate(segs) if x.casefold() in PAPER_TREES), None)
+    if tree is None:
+        return False
+    return tree >= wild or _could_hold(segs[tree:wild], own)
+
+
+def _sweeps(read: str, own: str, root: Path | None) -> bool:
+    """Whether a read takes in more than the files it names, where that must not happen: a folder or wildcard that
+    reaches into or above a paper tree, above the repo or outside it, and anything under a repo's `.claude`. A
+    path to one file is not judged here."""
+    raw = unquote(read).strip().replace("\\", "/")
+    url = URL.match(raw)
+    if url:
+        segs = [x for x in re.split(r"[?#]", raw[url.end():])[0].split("/") if x]
+        tree = next((i for i, x in enumerate(segs) if x.casefold() in PAPER_TREES), None)
+        return tree is not None and (not os.path.splitext(segs[-1])[1] or bool(WILD.search("/".join(segs)))) \
+            and _reaches(segs[tree:], own)
+    raw = raw.removeprefix("file://")
+    while forge := FORGE.fullmatch(raw):   # `git@host:owner/name:path` too
+        raw = forge.group(1) or "."
+    var = VARIABLE.match(raw)
+    if var:
+        if (var.group(1) or var.group(2)) != "HOME":
+            return True
+        raw = "~" + raw[var.end():]
+    if not raw:
+        return False
+    parts = raw.split("/")
+    first = next((i for i, x in enumerate(parts) if WILD.search(x)), len(parts))
+    if ".." in parts[first:]:   # `..` after a wildcard: where it ends up cannot be told
+        return True
+    flat = os.path.normpath(raw)
+    if root:   # an absolute path into this repo or a clone beside it is judged as that
+        top, full = root.resolve(), os.path.expanduser(flat)
+        if os.path.isabs(full):
+            if Path(full) == top or Path(full) in top.parents:
+                return True
+            if full.startswith(f"{top}/"):
+                flat = full[len(f"{top}/"):]
+            elif full.startswith(f"{top.parent}/") \
+                    and (top.parent / full[len(f"{top.parent}/"):].split("/")[0] / ".git").exists():
+                flat = "../" + full[len(f"{top.parent}/"):]
+    parts = flat.split("/")
+    outside = flat.startswith(("/", "~")) or parts[:2] == ["..", ".."]
+    beside = not outside and parts[0] == ".."
+    if not outside and ".claude" in [x.casefold() for x in parts]:
+        return True
+    disk = Path(os.path.expanduser(flat)) if outside else root / flat if root else None
+    try:
+        is_file, is_dir = bool(disk) and disk.is_file(), bool(disk) and disk.is_dir()
+    except OSError:
+        is_file, is_dir = False, False
+    wild = bool(WILD.search(flat)) or (bool(BRACKETS.search(flat)) and not is_file)
+    folder = raw.endswith("/") or flat in (".", "..", "/") or is_dir \
+        or (not is_file and not os.path.splitext(parts[-1])[1]) \
+        or flat == "/home" or bool(re.fullmatch(r"(?:/home|/Users)/[^/]+|~[^/]*", flat))
+    if not (wild or folder):
+        return False
+    if outside:   # only a runtime's saved copies of command output may be swept out there
+        segs = [x.casefold() for x in parts]
+        return not ("tool-results" in segs and set(segs[:segs.index("tool-results")]) & RUNTIMES)
+    if beside:
+        if len(parts) < 3 or WILD.search(parts[1]):
+            return True
+        parts = parts[2:]
+    return _reaches(parts, own)
 
 
 def _repo_root(at: Path) -> Path | None:
@@ -274,19 +346,24 @@ def _matcher(patterns: list[str], own: str, skill: str | None, repo_wide: bool, 
         return (any(fnmatch.fnmatch(r, p) for p in pats) or (repo_wide and in_repo(r)) or (siblings and beside(r)))
 
     matches.named = frozenset(pats)   # a folder or glob the scope names itself is what it says
+    # one file under `.claude` that the scope writes (a skill the step runs, through its link)
+    matches.linked = lambda r: (os.path.normpath(r) == r and not WILD.search(r) and bool(os.path.splitext(r)[1])
+                                and any(p.startswith(".claude/") and fnmatch.fnmatch(r, p) for p in pats))
     return matches
 
 
 def _judge(r: str, matches, own: str, root: Path | None) -> str:
     """'' for a read in scope, 'forbidden' or 'outside'. A path is in scope only if it still is once resolved."""
     plain = os.path.normpath(r) if r else r
+    named = r in matches.named or plain in matches.named   # exactly a pattern the scope writes
     target = _link_target(root, plain) if root and r else None
-    if target and forbidden_read(target, own) and not matches(target):
+    if target and target not in matches.named and (
+            _sweeps(target, own, root) or forbidden_read(target, own) and not matches(target)):
+        return "forbidden"
+    if not named and not matches.linked(r) and _sweeps(r, own, root):
         return "forbidden"
     flat = _spelled(r)
-    disguised = flat != r and not matches(flat) and forbidden_read(r, own)
-    if r not in matches.named and plain not in matches.named and _takes_in(r, own, root):
-        return "forbidden"
+    disguised = not named and flat != r and not matches(flat) and forbidden_read(r, own)
     if matches(r) and matches(plain) and not disguised:
         return ""
     return "forbidden" if forbidden_read(r, own) else "outside"
@@ -323,7 +400,7 @@ def read_scope(reads, patterns: list[str], own: str, skill: str | None = None, r
         paper = full.relative_to(root).as_posix() if root else full.name
     errs = []
     for r in reads if isinstance(reads, list) else []:
-        r = canonical_read(r, skill) if isinstance(r, str) else r
+        r = canonical_read(r, skill, root) if isinstance(r, str) else r
         verdict = _judge(r, matches, own, root) if isinstance(r, str) else "forbidden"
         if verdict == "forbidden":
             errs.append(f"borrowed-answer: read {r!r} is outside the read scope")

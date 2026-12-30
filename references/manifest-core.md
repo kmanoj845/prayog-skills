@@ -46,9 +46,12 @@ only when it is another item's paper, another task's record, a review file (a
 review, a readiness report or an evaluation), a saved copy of an earlier run's
 output (under a `_compare/` folder), a chat transcript (a sub-agent's too),
 another agent chat store, or an agent's memory or plan note, however the path
-is spelled. A folder or glob that takes in task records or review files, this
-item's own included, is refused too, unless the scope names that very
-pattern. Any other read outside the scope (a saved copy of your own command
+is spelled. So is anything under a repo's `.claude/` (the skill's own package
+through its link aside), and a folder or wildcard that reaches into or above
+`docs/` or `contracts/` where records, reviews or another item's papers can
+lie, this item's own included, or above or outside the repo (`$HOME`, `/home`,
+a temporary session folder), unless it is exactly a pattern the scope names.
+Any other read outside the scope (a saved copy of your own command
 output under `tool-results/`, a `CLAUDE.md`) is a warning
 (`read-outside-scope`): the check passes and lists it, and it is answered as
 below. Read only what the scope names all the same.

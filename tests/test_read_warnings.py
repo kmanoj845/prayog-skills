@@ -67,9 +67,9 @@ OWN_SPELLINGS = [f"tests/../docs/spec/{OWN}/reviews/TSK-W1-02.md", f"tests/../do
 
 ALLOWED = {
     "instructions": ["CLAUDE.local.md", "sub/CLAUDE.md", "~/.claude/CLAUDE.md"],
-    "a settings or build file": [".claude/settings.json", "pyproject.toml", "Makefile", ".env.example",
+    "a settings or build file": ["pyproject.toml", "Makefile", ".env.example",
                                  "../other/package.json"],
-    "a skill not listed": [".claude/skills/write-prd/SKILL.md", "prayog-skills/skills/write-prd/SKILL.md",
+    "a skill not listed": ["prayog-skills/skills/write-prd/SKILL.md",
                            "prayog-skills/bin/prayog check"],
     "a saved copy of command output": ["~/.claude/projects/p/0f/tool-results/abc.txt",
                                        "/tmp/claude-1/p/0f/scratchpad/pytest.log"],
@@ -160,7 +160,72 @@ AGENT_STORES = [
     "~/.opencode/sessions/a.json",
 ]
 STILL_WARNINGS = ["~/.claude/projects/p/0f/tool-results/abc.txt", "~/.claude/projects/p/0f/tool-results/*",
-                  "~/.claude/CLAUDE.md", ".claude/settings.json", "src/tasks/build.output"]
+                  "~/.claude/CLAUDE.md", "src/tasks/build.output"]
+
+
+# folders and wildcards that reach into or above a papers tree, and places no read may sweep
+REACHES = [
+    f"docs/spec/{OWN}/tasks/TSK-W1-*", f"docs/spec/{OWN}/tasks/TSK-W1-0?.md", f"docs/spec/{OWN}/tasks/TSK-W[12]-01.md",
+    f"docs/spec/{OWN}/reviews/TSK-W1-*", f"docs/*/{OWN}", f"docs/s*/{OWN}", "docs/spec/INIT-TST-00?",
+    f"docs/{{spec,prd}}/{OWN}", f"docs/spec/{OWN}/closeout", f"d*/spec/{OWN}", "d?cs", "[d]ocs/spec", "contracts",
+    "contracts/*", "docs/spec/**/x.md", "src/*/docs/spec", "src/*/../../docs/*", "../meta/docs/*", "../*/src/*",
+    f"acme/api:docs/spec", "git@forge.test:a/b:docs/spec", "acme/api:", "acme/api:.", "https://forge.test/a/b/tree/main/docs/spec",
+    f"docs%2Fspec%2F{OWN}%2Ftasks%2F%2A", f"vendor/meta/docs/spec/{OWN}", "*.*", "*.yaml",
+    ".claude", ".claude/settings.json", ".claude/CLAUDE.md", ".claude/skills/write-prd/SKILL.md",
+    ".claude/skills/run-readiness", "sub/.claude/x.txt", "../meta/.claude/settings.json", ".CLAUDE/x.md",
+    "$HOME", "${HOME}", "$HOME/", "$HOME/**", "${HOME}/projects", "$PWD", "$(pwd)/docs", "..", "../", "../..",
+    "/home", "/home/", "/home/someone", "/home/first.last", "~someone", "/", "/srv/work", "~/projects",
+    "/tmp", "/tmp/claude-1000", "/tmp/claude-1000/p/0f/scratchpad", "/tmp/claude-1000/p/0f/scratchpad/*",
+]
+
+NARROW_BUT_SAFE = [
+    "src", "src/**", "src/**/*.py", "tests/*", "src/app/[id]/page.tsx", "*.toml", f"docs/prd/{OWN}",
+    f"docs/prd/{OWN}/*", f"docs/intake/{OWN}", "docs/adr", "docs/adr/adr-*.md", "../meta/src/*",
+]
+
+
+class ReachIntoPapers(unittest.TestCase):
+    def refusals(self, read: str, repo_wide: bool, at: Path | None = None, lane=LANE) -> list[str]:
+        pm.warnings()
+        return pm.read_scope([read], lane, OWN, "run-readiness", repo_wide=repo_wide, siblings=repo_wide, at=at)
+
+    def test_refused(self) -> None:
+        for r in REACHES:
+            for repo_wide in (False, True):
+                with self.subTest(read=r, repo_wide=repo_wide):
+                    self.assertEqual(len(self.refusals(r, repo_wide)), 1, pm.warnings())
+
+    def test_what_cannot_match_them_passes_a_repo_wide_lane(self) -> None:
+        for r in NARROW_BUT_SAFE:
+            with self.subTest(read=r):
+                self.assertEqual(self.refusals(r, True), [])
+                self.assertEqual(pm.warnings(), [])
+
+    def test_only_exactly_the_pattern_the_scope_names(self) -> None:
+        lane = ["docs/spec/{own}/*", "../*/contracts/*"]
+        for r in (f"docs/spec/{OWN}/*", "../*/contracts/*"):
+            self.assertEqual(self.refusals(r, True, lane=lane), [], r)
+        for r in (f"docs/spec/{OWN}", f"docs/spec/{OWN}/**", f"docs/spec/{OWN}/tasks/*", "../*/contracts/**"):
+            self.assertEqual(len(self.refusals(r, True, lane=lane)), 1, r)
+
+    def test_paths_the_repo_can_answer_for(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            top = Path(d).resolve() / "work.d"
+            repo = top / "repo.d"
+            for p in (repo / ".git", repo / "docs" / "notes.d", repo / "src" / "app" / "[id]",
+                      repo / "docs" / "spec" / OWN, top / "meta.d" / ".git", top / "meta.d" / "docs" / "spec"):
+                p.mkdir(parents=True)
+            (repo / "docs" / "spec" / OWN / "a[1].md").write_text("x\n", encoding="utf-8")
+            os.symlink(repo / "docs" / "spec", repo / "src" / "papers")
+            os.symlink(repo / "docs" / "spec" / OWN, repo / "mine")
+            paper = repo / "docs" / "spec" / OWN / "spec.md"
+            for r in (str(top), str(top.parent), "../meta.d", "../meta.d/docs/spec", str(top / "meta.d"),
+                      "src/papers", "src/papers/", "mine", f"{repo}/.claude/settings.json", f"{repo}/docs/spec"):
+                with self.subTest(read=r):
+                    self.assertEqual(len(self.refusals(r, True, at=paper)), 1, pm.warnings())
+            for r in (f"docs/spec/{OWN}/a[1].md", f"{repo}/.claude/skills/run-readiness/SKILL.md"):
+                with self.subTest(read=r):
+                    self.assertEqual(self.refusals(r, True, at=paper), [])
 
 
 class FoldersAndAgentStores(unittest.TestCase):

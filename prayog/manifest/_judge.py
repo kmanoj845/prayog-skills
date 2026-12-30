@@ -68,8 +68,10 @@ def packet_status(blocks: list[dict], cycle: int) -> str:
 
 
 def chosen_option(text: str) -> str:
-    """The option letter an answer or a provisional answer leads with ('' for the owner's own words)."""
-    m = re.match(r"^\**([A-E])\**(?:\b|$)", str(text or "").strip())
+    """The option letter an answer or a provisional answer chose ('' for the owner's own words): the letter alone,
+    or the letter and a separator the question format writes (`A — …`, `A. …`). Words that only start with a
+    letter ("A new one", "A, but …") choose nothing."""
+    m = re.match(r"\**([A-E])\**(?:$|\.\**(?=\s|$)|\s+—(?=\s|$))", str(text or "").strip())
     return m.group(1) if m else ""
 
 

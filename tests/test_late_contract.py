@@ -131,6 +131,35 @@ class LateContract(LaneFixture):
         self.packet(self.entry("B", options=swapped, extra="- adds: B=CTR-02\n"))
         self.assertFalse(self.refused("CTR-02", by="acting"))
 
+    def test_words_that_only_start_with_a_letter_choose_nothing(self):
+        for answer in ("A new shared type is not wanted", "A, but not this contract", "A - C are all wrong, keep two", "A - add it", "A – add it",
+                       "A: no", "A shared type? No.", "A-team decides", "A/B both", "A? not sure", "A—B"):
+            with self.subTest(answer=answer):
+                self.assertIn("own words", " ".join(self.findings("CTR-02", answer=answer)))
+        for answer in ("A", "A.", "**A**", "**A** — add it", "**A.** add it", "A. add it"):
+            with self.subTest(answer=answer):
+                self.assertFalse(self.refused("CTR-02", answer=answer))
+
+    def test_the_marker_is_read_only_in_its_exact_form(self):
+        for adds in ("B = none, no CTR-02", "B=not CTR-02", "B=CTR-02 is not added", "B=none, no CTR-02",
+                     "A=CTR-03, B=none CTR-02", "B=CTR-02, B=CTR-03", "B CTR-02", "B=CTR-020", "B: CTR-02"):
+            with self.subTest(adds=adds):
+                self.assertTrue(self.refused("CTR-02", answer="B", adds=adds))
+        for adds in ("B=CTR-02", "B = CTR-02", "A=CTR-03, B=CTR-02", "B=CTR-03 CTR-02", "B=CTR-03,CTR-02"):
+            with self.subTest(adds=adds):
+                self.assertFalse(self.refused("CTR-02", answer="B", adds=adds))
+
+    def test_a_marker_copied_onto_other_options_is_not_trusted(self):
+        swapped = OPTIONS.replace("add it | one", "X | one").replace("do not add it", "add it").replace("X", "do not add it")
+        other = OPTIONS.replace("| add it |", "| wait for the next item |")
+        for options in (swapped, other):
+            self.packet(self.entry("A", options=options, extra="- adds: A=CTR-02\n"))
+            self.assertTrue(self.refused("CTR-02", by="acting"), options)
+        self.packet(self.entry("A", extra="- adds: B=CTR-02\n"))
+        self.assertTrue(self.refused("CTR-02", by="acting"), "same options, another marker")
+        self.packet(self.entry("A", options=OPTIONS.replace("| add it |", "| Add it. |"), extra="- adds: A=CTR-02\n"))
+        self.assertFalse(self.refused("CTR-02", by="acting"))
+
     def test_the_marker_is_a_question_meta_key(self):
         from prayog.commands import ask
         self.assertEqual(ask.unknown_meta({"adds": "A=CTR-02"}), [])

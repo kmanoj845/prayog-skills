@@ -159,15 +159,29 @@ def owner_asked(c: dict, kind: str, asked: dict[str, dict]) -> str | None:
 
 
 def adding_options(value) -> dict[str, set[str]]:
-    """A question's meta `adds: A=CTR-02 CTR-03, C=CTR-02`: the contract ids each option adds."""
-    return {m.group(1): set(re.findall(pm.id_fragment("CTR") + r"(?!\d)", m.group(2)))
-            for m in re.finditer(r"\b([A-E])\s*=((?:(?!\b[A-E]\s*=).)*)", str(value or ""))}
+    """A question's meta `adds: A=CTR-02 CTR-03, C=CTR-02`: the contract ids each option adds. The exact form only:
+    a value holding anything else ("B=none, no CTR-02") marks nothing."""
+    cid = pm.id_fragment("CTR")
+    one = rf"[A-E]\s*=\s*{cid}(?:(?:\s*,\s*|\s+){cid})*"
+    text = str(value or "").strip()
+    if not re.fullmatch(rf"{one}(?:\s*,\s*{one})*", text):
+        return {}
+    pairs = re.findall(rf"([A-E])\s*=((?:(?![A-E]\s*=).)*)", text)
+    if len({k for k, _ in pairs}) != len(pairs):   # one letter marked twice says two things
+        return {}
+    return {k: set(re.findall(cid, v)) for k, v in pairs}
+
+
+def _worded(text) -> str:
+    return " ".join(str(text or "").split()).strip(" .*`").casefold()
 
 
 def not_added(cid: str, q: str, block: dict, owners: dict[str, dict], waiting: bool) -> str:
     """'' when the owner's answer to the log's question chose an option that adds contract `cid`; else why not.
     The owner's answer is the latest one in the decision packet (`owners`), else the log's own when the owner gave
-    it. The option is the one marked `adds`, never read from an answer's wording."""
+    it. The option is the one marked `adds`, never read from an answer's wording. A packet entry's marker is
+    trusted only for an option worded as the question's: as one the question marks, or, when the question marks
+    none, as its option of the same letter."""
     log, entry = block["fields"], owners.get(q)
     given = entry or (block if log.get("answered-by") == "owner" and not pm.blank(log.get("answer")) else None)
     if given is None:
@@ -178,16 +192,26 @@ def not_added(cid: str, q: str, block: dict, owners: dict[str, dict], waiting: b
     letter = pm.chosen_option(f.get("answer"))
     if not letter:
         return f"rests on {q}, whose owner answered in their own words, not by choosing an option that adds it"
+    chosen = _worded(given["options"].get(letter))
+    same = bool(chosen) and chosen == _worded(block["options"].get(letter))
     marked = f.get("adds")
     if not marked:
-        if entry and entry["options"].get(letter) != block["options"].get(letter):
+        if entry and not same:
             return (f"rests on {q}, whose owner chose option {letter} of the decision packet's entry, which is not "
                     f"the question's option {letter} and has no `adds:` of its own")
         marked = log.get("adds")
     if not marked:
         return f"rests on {q}, which marks no option as adding it (meta `adds: <option>={cid}`)"
+    for value in (marked, log.get("adds")):
+        if value and not adding_options(value):
+            return f"rests on {q}, whose `adds:` {value!r} is not in the form `A=CTR-02 CTR-03, C=CTR-02`"
     if cid not in adding_options(marked).get(letter, set()):
         return f"rests on {q}, whose owner chose option {letter}, which does not add it"
+    if entry:
+        adding = {_worded(block["options"].get(k)) for k, ids in adding_options(log.get("adds")).items() if cid in ids}
+        if not (chosen in adding if log.get("adds") else same):
+            return (f"rests on {q}, whose owner chose option {letter} of the decision packet's entry, which is not "
+                    f"worded as an option the question marks as adding it")
     return ""
 
 

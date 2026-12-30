@@ -54,7 +54,7 @@ class ReadScopeTest(unittest.TestCase):
                 self.assertEqual(pm.read_scope([r], LANE, "INIT-X-001", skill), [])
         for r in (".claude/skills/write-prd/SKILL.md", ".claude/settings.json", ".claude/skills/run-readiness"):
             with self.subTest(read=r):
-                self.assert_warned(r, LANE, "INIT-X-001", "run-readiness")
+                self.assertTrue(pm.read_scope([r], LANE, "INIT-X-001", "run-readiness"))
 
     def test_without_a_skill_only_the_lane_scope(self) -> None:
         self.assert_warned("prayog-skills/references/question-message.md", LANE, "INIT-X-001")
