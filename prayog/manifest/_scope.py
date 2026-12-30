@@ -394,17 +394,22 @@ def has_product_code(repo: Path) -> bool:
 
 
 def wildcard_problem(path: str, action: str) -> str:
-    """Why this declared task file may not use `*` ('' when it may): only in the file name of a `create` entry, in a
-    folder spelled plainly that holds neither papers nor setup. Every other character is read as itself."""
+    """Why this declared task file may not use `*` ('' when it may): only in the file name of a `create` entry — a
+    name with something of its own, not a dot file's — in a folder below the root, spelled plainly, that holds
+    neither papers nor setup. Every other character is read as itself."""
     folder, _, name = path.rpartition("/")
     segs = folder.casefold().split("/") if folder else []
     if action != "create":
         return "only a create entry takes *"
     if "*" in folder or "**" in name:
         return "* stands in the file name only, never for a folder"
-    if folder and (os.path.normpath(folder) != folder or folder.startswith(("/", "~")) or ".." in segs):
+    if not folder:
+        return "the repository root takes no *"
+    if not name.strip("*.") or name.startswith("."):
+        return "the name says more than * and does not start with a dot"
+    if (os.path.normpath(folder) != folder or folder.startswith(("/", "~")) or ".." in segs):
         return "the folder is spelled plainly, inside this repo"
-    if any(s.startswith(".") or s == HARNESS for s in segs) or (segs and segs[0] + "/" in NOT_PRODUCT):
+    if any(s.startswith(".") or s == HARNESS for s in segs) or segs[0] + "/" in (*NOT_PRODUCT, "contracts/"):
         return "a folder of papers or setup takes no *"
     return ""
 

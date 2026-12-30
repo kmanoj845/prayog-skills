@@ -137,6 +137,18 @@ def task_cases(repo: Path, iid: str, task: str) -> list[str]:
     return [c["id"] for c in _cases(repo, iid, task)]
 
 
+def case_tests(m: dict) -> set[str]:
+    """The test files a task record's cases name."""
+    return {str(c.get("test") or "").split("::", 1)[0] for c in m.get("cases") or [] if isinstance(c, dict)}
+
+
+def taken_by(pattern: str, files: list, named: set[str], tests: set[str]) -> list[str]:
+    """The record's files a `*` entry stands for: those it matches that nothing names, the task's own case tests
+    aside unless one of them is all it matches (the generated file is itself a test)."""
+    got = sorted({str(f) for f in files if str(f) not in named and pm.wildcard_matches(pattern, str(f))})
+    return [f for f in got if f not in tests] or got
+
+
 def earlier_creates(repo: Path, iid: str, task: str) -> list[str]:
     """Files the item's earlier tasks create: every task of an earlier wave and every task this one
     depends on (transitively). They exist on the feature branch when this task starts, so reading one
@@ -166,8 +178,7 @@ def earlier_creates(repo: Path, iid: str, task: str) -> list[str]:
             record = repo / "docs" / "spec" / iid / "tasks" / f"{tid}.md"
             m = pm.manifest(record.read_text(encoding="utf-8"))[0] if record.is_file() else None
             named = {str((x or {}).get("path")) for x in tasks[tid].get("files") or []}
-            got = [str(x) for x in (m or {}).get("files") or []
-                   if str(x) not in named and pm.wildcard_matches(path, str(x))]
+            got = taken_by(path, (m or {}).get("files") or [], named, case_tests(m or {}))
             if not pm.wildcard_problem(path, "create") and len(got) == 1:
                 out.add(got[0])
     return sorted(out)
@@ -285,7 +296,7 @@ def _not_new(repo: Path, iid: str, f: str, commits: list) -> str:
 
 
 def _generated(repo: Path, iid: str, task: str, spec: dict, files: list[str], named: set[str],
-               commits: list) -> tuple[list[str], set[str]]:
+               commits: list, tests: set[str]) -> tuple[list[str], set[str]]:
     """(refusals, files) for the task's `*` entries: each names exactly one file of the record, one this task made.
     A file the task declares or a deviation adds by name is not what a `*` stands for."""
     errs, out = [], set()
@@ -295,7 +306,7 @@ def _generated(repo: Path, iid: str, task: str, spec: dict, files: list[str], na
             continue
         why = pm.wildcard_problem(path, action)
         if not why:
-            got = sorted({f for f in files if f not in named and pm.wildcard_matches(path, f)})
+            got = taken_by(path, files, named, tests)
             why = f"it matches {len(got)} of the record's files ({', '.join(got) or 'none'}), not exactly one" \
                 if len(got) != 1 else _not_new(repo, iid, got[0], commits)
             if not why:
@@ -356,13 +367,13 @@ def lint(path: Path) -> list[str]:
     declared = {str((f or {}).get("path")) for f in spec.get("files") or [] if isinstance(f, dict)}
     entries = ", ".join(sorted(declared))
     declared = {p for p in declared if "*" not in p}
+    tests = case_tests(m)
     made_errs, made = _generated(repo, iid, task, spec, files, declared | extra,
-                                 m.get("commits") if isinstance(m.get("commits"), list) else [])
+                                 m.get("commits") if isinstance(m.get("commits"), list) else [], tests)
     errs += made_errs
     declared |= made
-    case_tests = {str(c.get("test") or "").split("::", 1)[0] for c in m.get("cases") or [] if isinstance(c, dict)}
     for f in files:
-        if f not in declared | extra | case_tests:
+        if f not in declared | extra | tests:
             errs.append(f"out-of-scope-file: {f} is not in {task}'s files ({entries}); "
                         f"ask a task-scope question, or re-open the spec for a bigger change")
 

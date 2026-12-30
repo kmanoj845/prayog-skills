@@ -44,6 +44,11 @@ class SpecEntryTest(Base):
                      f"docs/spec/{ID}/reviews/*.md", "docs/*.md", "Docs/*.md", "constitution/*.md"):
             self.assertTrue(self.problems(path), path)
 
+    def test_not_at_the_root_in_contracts_or_for_any_name(self) -> None:
+        for path in ("*.py", "names_*.py", "contracts/*.md", "contracts/x/v1/*.md", "Contracts/x/*.yaml",
+                     f"{DIR}/*", f"{DIR}/*.*", f"{DIR}/.*", f"{DIR}/.env_*"):
+            self.assertIn("bad-file-action", " ".join(self.problems(path)), path)
+
     def test_only_create_takes_a_wildcard(self) -> None:
         for action in ("modify", "delete", "inspect"):
             self.assertIn("only a create entry", " ".join(self.problems("src/api/*.py", action)), action)
@@ -105,6 +110,36 @@ class RecordTest(Base):
         self.write(MADE)
         self.assertEqual(self.lint(MADE, read=[MADE]), [])
         self.assertFalse([w for w in read_warnings() if "read-outside-scope" in w])
+
+    def with_case_tests(self, *paths: str) -> None:
+        for n, path in enumerate(paths):
+            case = task_lint.pm.manifest(self.record().read_text(encoding="utf-8"))[0]["cases"][n]["case"]
+            self.write(path, f"# {case}\n")
+        def point(m: dict) -> None:
+            old = {c["test"].split("::")[0] for c in m["cases"][:len(paths)]}
+            for c, p in zip(m["cases"], paths):
+                c["test"] = p
+            old -= {c["test"].split("::")[0] for c in m["cases"]}
+            m["files"] = [f for f in m["files"] if f not in old]
+        self.edit_manifest(point)
+
+    def test_the_tasks_case_tests_in_the_folder_do_not_count(self) -> None:
+        tests = [f"{DIR}/first_add_names.py", f"{DIR}/second_add_names.py"]
+        self.with_case_tests(*tests)
+        self.write(MADE)
+        self.assertEqual(self.lint(MADE, *tests), [])
+        got = task_lint.earlier_creates(self.repo, ID, "TSK-W1-02")
+        self.assertIn(MADE, got)
+        self.assertFalse(set(tests) & set(got))
+
+    def test_a_generated_file_that_is_itself_the_case_test(self) -> None:
+        self.with_case_tests(MADE)
+        self.assertEqual(self.lint(MADE), [])
+
+    def test_case_tests_alone_are_not_two_generated_files(self) -> None:
+        tests = [f"{DIR}/first_add_names.py", f"{DIR}/second_add_names.py"]
+        self.with_case_tests(*tests)
+        self.refused(*tests)
 
     def test_no_matching_file(self) -> None:
         self.refused()
