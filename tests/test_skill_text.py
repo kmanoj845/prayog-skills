@@ -10,6 +10,11 @@ sys.path.insert(0, str(ROOT))
 
 
 class TextTest(unittest.TestCase):
+    def test_the_intake_commit_allows_for_the_triage_log_before_it(self) -> None:
+        text = " ".join((ROOT / "skills" / "write-outline" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("as the first commit on the item's work branch", text)
+        self.assertIn("triage's question log may be on the branch already", text)
+
     def test_the_prd_schema_lists_the_pm_lanes_decision_kinds(self) -> None:
         """The writer's read scope does not lead it to the contract, so the schema it reads lists the kinds."""
         import json

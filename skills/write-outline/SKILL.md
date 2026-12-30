@@ -38,8 +38,8 @@ Follow these steps in order. They are not advice.
    item's intake issue ("An issue's number, title, body and comments",
    `prayog-skills/references/forge-reads.md`): copy its stored text — the
    stamp table as frontmatter, everything from `## intake` on verbatim — to
-   `docs/intake/{id}.md` (contract `intake`) and commit it alone, as the first
-   commit on the item's work branch. With no forge remote it is already there.
+   `docs/intake/{id}.md` (contract `intake`) and commit it alone, before any
+   outline work (triage's question log may be on the branch already). With no forge remote it is already there.
    Never edit it; `prayog check write-outline` refuses an intake that is not
    the triage record (`intake-changed`) or has none (`missing-intake`).
 2. **Read** only what § Read scope allows, plus
