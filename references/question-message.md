@@ -371,3 +371,10 @@ integrate gate refuse `open-escalation` until it is answered.
 | blocks | `true` / `false`; a `blocked` question names its dependency here instead |
 | applies-to | the candidate `n` (or `n`s) the question is about, where the skill has candidates (readiness) |
 | kind | the decision kind the question settles (`decision_kinds`; one per question), named when it is asked — a kind the asker's lane may ask (`bad-kind`). Who may answer: see § Who answers |
+
+## Delegated answers
+
+The owner may delegate answering to the product manager agent, run fresh and never as the author of the paper it
+answers on. Its answer is recorded `answered-by: delegate`, never `owner`, and counts as the owner's. **Money and
+deployment stay with the owner:** a `budget` or `rollout` question, and any other that would spend money or deploy,
+is left open for the owner. The gate's report lists every delegated answer.

@@ -357,7 +357,8 @@ def owner_problems(q: dict, held: str) -> list[str]:
     if pm.blank(f.get("answer")) and pm.blank(f.get("send-back")):
         return []   # nothing answered yet
     by = str(f.get("answered-by") or "").strip()
-    allowed = {"owner"} if by == "owner" else {"owner", ""} if not by else None
+    allowed = {"owner"} if by == "owner" else {"owner", "delegate"} if by == "delegate" else \
+        {"owner", ""} if not by else None
     given = not (pm.blank(str(q.get("answer", ""))) and pm.blank(str(q.get("send-back", ""))))
     if allowed is None or (given and str(q.get("answered-by") or "").strip() in allowed):
         return []

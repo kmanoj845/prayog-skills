@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
 import re
 import subprocess
@@ -450,6 +451,33 @@ def in_read_scope(read: str, patterns: list[str], own: str, skill: str | None = 
     return not _judge(canonical_read(read, skill), matches, own, None)
 
 
+READ_LOG = ".claude/read-log.jsonl"   # written by the runtime's hook, one JSON line a file tool call
+
+
+def logged_reads(paper: Path) -> list[str]:
+    """The files the runtime saw the paper's author open: the agent that last wrote the paper, and every file that
+    agent read. The log sits in a folder above the repo; with none, or with a paper no sub-agent wrote by the file
+    tools, this is empty and only the declared reads are judged. A file opened by a shell command is not in it."""
+    paper = Path(paper).resolve()
+    log = next((d / READ_LOG for d in paper.parents if (d / READ_LOG).is_file()), None)
+    if not log:
+        return []
+    rows = []
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("agent") and row.get("path"):
+            rows.append(row)
+    wrote = [r["agent"] for r in rows if r.get("tool") in ("Write", "Edit") and Path(r["path"]).resolve() == paper]
+    if not wrote:
+        return []
+    return list(dict.fromkeys(str(r["path"]) for r in rows
+                              if r["agent"] == wrote[-1] and r.get("tool") in ("Read", "Grep")
+                              and Path(r["path"]).resolve() != paper))
+
+
 def read_scope(reads, patterns: list[str], own: str, skill: str | None = None, repo_wide: bool = False,
                siblings: bool = False, meta: str | None = None, design: str | None = None,
                at: Path | None = None) -> list[str]:
@@ -473,7 +501,8 @@ def read_scope(reads, patterns: list[str], own: str, skill: str | None = None, r
         full = Path(at).resolve()
         paper = full.relative_to(root).as_posix() if root else full.name
     errs = []
-    for r in reads if isinstance(reads, list) else []:
+    listed = list(reads) if isinstance(reads, list) else []
+    for r in listed + (logged_reads(at) if at else []):
         r = canonical_read(r, skill, root) if isinstance(r, str) else r
         verdict = _judge(r, matches, own, root) if isinstance(r, str) else "forbidden"
         if verdict == "forbidden":

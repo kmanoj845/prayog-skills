@@ -633,9 +633,10 @@ manifest:
     act: [triage, author, judge, code, review, verify, sign, accept, decide, close, sync, configure]
     actor_type: [human, agent]
     # who answered a question (records.question answered-by): the kind's
-    # owner in person, whoever is acting (a person or an agent doing the
+    # owner in person, the owner's delegate (the product manager agent, never
+    # for budget or rollout), whoever is acting (a person or an agent doing the
     # step), or an answer policy the owner recorded for the programme
-    answered_by: [owner, acting, policy]
+    answered_by: [owner, delegate, acting, policy]
 
 # Every manifest ends with a handoff. `next` must be the workflow target of
 # (stage, outcome). Readiness maps its recommend.action to an outcome.

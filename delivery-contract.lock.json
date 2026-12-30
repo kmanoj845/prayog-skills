@@ -1053,6 +1053,7 @@
       ],
       "answered_by": [
         "owner",
+        "delegate",
         "acting",
         "policy"
       ]

@@ -15,6 +15,11 @@ disable-model-invocation: true
 
 > **Agents:** read this file and follow it. Do not invoke it as a tool — `disable-model-invocation` only stops automatic triggering.
 
+**Delegate.** Where the owner has delegated answering to an agent, that delegate takes the owner's
+place in this skill: wherever it says the owner answers or `answered-by: owner`, the delegate answers and records
+`answered-by: delegate`. It never records `owner`, and it leaves every money or deployment question (`budget`,
+`rollout`) open for the owner (`prayog-skills/references/decision-packet.md` § Delegated answers).
+
 ## Job
 
 The solution lane's judge collects every owner decision agents answered for the owner into the lane's

@@ -345,7 +345,7 @@ def resolved_before_promote(path: Path, text: str, blocks: list[dict], g: dict) 
     promoted paper (the review module's promoted_paper)."""
     promoted = pm.rule(g["review"]).promoted_paper(path)
     cur = pm.packet_current(blocks, pm.packet_cycle(pm.packet_header(text)))
-    mine = [b["id"] for b in cur if b["fields"].get("answered-by") == "owner"
+    mine = [b["id"] for b in cur if pm.owner_said(b["fields"].get("answered-by"), b["fields"].get("kind"))
             and not (pm.blank(b["fields"].get("answer")) and pm.blank(b["fields"].get("send-back")))]
     if not mine or promoted.is_file():
         return []

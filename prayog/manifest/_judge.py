@@ -11,8 +11,18 @@ __all__ = [
     'packet_cycle', 'packet_round', 'packet_current', 'packet_status', 'chosen_option', 'packet_changed', 'lane_answers',
     'owner_answers_owed', 'lane_packet', 'packet_resolver', 'owner_unresolved', 'review_unresolved', 'unresolved_before_judged', 'packet_owed', 'packet_unfolded', 'packet_problems', 'acceptance_problems', 'judge_rows', 'reason_problems',
     'judge_close', 'chosen_close', 'source_files', 'JUDGE_BRIEF', 'brief_ok',
-    'judge_context', 'item_closes', 'per_item', 'answered_by_problems', 'checker_answered',
+    'judge_context', 'item_closes', 'per_item', 'answered_by_problems', 'checker_answered', 'owner_said', 'OWNER_KEEPS',
 ]
+
+
+OWNER_KEEPS = ("budget", "rollout")   # money and deployment: a delegate never answers these
+
+
+def owner_said(by, kind) -> bool:
+    """Whether an answer counts as the owner's: given by the owner, or by the owner's delegate (the product manager
+    agent) on a kind the owner has not kept."""
+    by = str(by or "").strip()
+    return by == "owner" or (by == "delegate" and str(kind or "") not in OWNER_KEEPS)
 
 
 PACKET_REF = re.compile(r"^([a-z][a-z-]*) (Q\d+)$")
@@ -156,6 +166,9 @@ def answered_by_problems(block: dict) -> list[str]:
     """`answered-by` is owner, acting or policy (references/question-message.md § Who answers), or — for a fact
     its checker closed — the checking role (`role-answered-choice` otherwise)."""
     by = str(block["fields"].get("answered-by") or "").strip()
+    if by == "delegate" and not owner_said(by, block["fields"].get("kind")):
+        return [f"owner-kept: {block['id']} is a {block['fields'].get('kind')} question; money and deployment are "
+                f"the owner's (answered-by: owner), never a delegate's"]
     if not by or by in pm.answered_by() or checker_answered(block):
         return []
     return [f"role-answered-choice: {block['id']} is answered by {by!r} — a role answers only the fact it checks "
@@ -170,7 +183,7 @@ def owner_answers_owed(repo: Path, iid: str, lane: str, contract: str = "") -> l
     out = []
     for a in lane_answers(repo, iid, lane, contract):
         dk = pm.decision_kind(a["kind"]) or {}
-        if (a["answered_by"] == "owner" and not a.get("waits")) or dk.get("escalation") \
+        if (owner_said(a["answered_by"], a["kind"]) and not a.get("waits")) or dk.get("escalation") \
                 or a["answered_by"] not in pm.answered_by():   # a fact its checker answered: never owed
             continue
         if not a["kind"] or dk.get("ask") in ("always", "on-fail"):
@@ -242,7 +255,7 @@ def packet_problems(path: Path, text: str, blocks: list[dict]) -> list[str]:
         if not review and qid not in opening and (not PACKET_REF.match(str(f.get("from", ""))) or pm.blank(f.get("provisional"))):
             errs.append(f"bad-packet-entry: {qid} names `from` (the question it was answered in: `<artifact> Q<n>`) "
                         f"and `provisional` (the answer given for the owner)")
-        if (not pm.blank(f.get("answer")) or not pm.blank(f.get("send-back"))) and f.get("answered-by") != "owner":
+        if (not pm.blank(f.get("answer")) or not pm.blank(f.get("send-back"))) and not owner_said(f.get("answered-by"), f.get("kind")):
             errs.append(f"not-owner-answer: {qid} is answered by {f.get('answered-by') or 'nobody named'}; only "
                         f"its owner answers the packet (answered-by: owner)")
         if str(f.get("from", "")) in facts:
@@ -281,7 +294,7 @@ def acceptance_problems(accepted: list[dict], paper: Path | None, stage: str, an
         rid, q = str(a.get("id") or a.get("row")), str(a.get("question") or a.get("q") or "")
         if q not in answered:
             errs.append(f"unanswered-acceptance: {rid} is accepted but names no answered question of its owner ({q or 'none'})")
-        elif str(answered[q].get("answered-by") or "").strip() != "owner":
+        elif not owner_said(answered[q].get("answered-by"), answered[q].get("kind")):
             errs.append(f"policy-answered-acceptance: {rid} rests on {q}, answered-by "
                         f"{answered[q].get('answered-by')!r}; only its owner accepts a failing row, in person")
         if pm.blank(a.get("reason") or a.get("risk")):
@@ -488,7 +501,7 @@ def owner_unresolved(item: str, repo: Path, gate: str, contract: str = "") -> li
         out.append(f"owner-decisions-unresolved: the decision packet is {status or 'without a status'} — the owner "
                    f"resolves it (/{packet_resolver(gate)}, {packet.relative_to(repo).as_posix()})")
     mine = {b["fields"].get("from") for b in blocks
-            if b["fields"].get("answered-by") == "owner" and not pm.blank(b["fields"].get("answer"))}
+            if owner_said(b["fields"].get("answered-by"), b["fields"].get("kind")) and not pm.blank(b["fields"].get("answer"))}
     owed = [a["ref"] for a in owner_answers_owed(repo, item, pm.contract()["gate_lanes"][gate], contract)
             if a["ref"] not in mine]
     if owed:

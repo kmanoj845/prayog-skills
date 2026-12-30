@@ -613,8 +613,8 @@ def prove_lanes(contract: dict, workflow: dict, errors: list[str]) -> None:
             fail(f"decision kind {kind}: dependency {dep!r} is not a records.question field", errors)
     if not any((s or {}).get("dependency") for s in (contract.get("decision_kinds") or {}).values()):
         fail("decision_kinds: no kind marks `dependency:` (blocked names what it waits on)", errors)
-    if (((contract.get("manifest") or {}).get("vocab") or {}).get("answered_by") or []) != ["owner", "acting", "policy"]:
-        fail("manifest.vocab.answered_by must be [owner, acting, policy] (records.question answered-by)", errors)
+    if (((contract.get("manifest") or {}).get("vocab") or {}).get("answered_by") or []) != ["owner", "delegate", "acting", "policy"]:
+        fail("manifest.vocab.answered_by must be [owner, delegate, acting, policy] (records.question answered-by)", errors)
     for stage, lane in ((contract.get("manifest") or {}).get("source_stages") or {}).items():
         if lane not in lanes:
             fail(f"source stage {stage} names unknown lane {lane!r}", errors)

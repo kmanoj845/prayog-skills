@@ -2054,6 +2054,7 @@
 "manifest.vocab.adr_status[]=superseded",
 "manifest.vocab.answered_by",
 "manifest.vocab.answered_by[]=acting",
+"manifest.vocab.answered_by[]=delegate",
 "manifest.vocab.answered_by[]=owner",
 "manifest.vocab.answered_by[]=policy",
 "manifest.vocab.assumption_evidence",

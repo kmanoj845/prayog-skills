@@ -534,7 +534,7 @@ def owner_decided(decision: dict | None, answered_by: dict[str, str] | None = No
         return False
     if decision.get("source_stage") == "promote":
         return True
-    if answered_by is not None and answered_by.get(str(decision.get("q"))) not in (None, "", "owner"):
+    if answered_by is not None and answered_by.get(str(decision.get("q"))) not in (None, "", "owner", "delegate"):
         return False
     return decision.get("source_stage") in ("outline", "readiness", "owner") \
         and isinstance(decision.get("q"), str) and bool(pm.QID.match(decision["q"]))

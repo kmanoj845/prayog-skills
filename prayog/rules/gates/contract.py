@@ -143,9 +143,9 @@ def gate(item: str, kind: str, repo: Path, gate: str, instance: dict | None = No
         fits = pm.consumer_fits(repo / "docs" / "contracts" / item / f"{cid}-questions.md")
         for c in sorted(str(r).split("/")[-1] for r in m.get("consumers") or []):
             f = fits.get(c)
-            if not f or not f["answered"] or f["by"] != "owner" or not f["fits"]:
+            if not f or not f["answered"] or not pm.owner_said(f["by"], "contract-fit") or not f["fits"]:
                 why = ("has no fit question (kind contract-fit, asked-to: " + c + ")" if not f else
-                       f"{f['id']} is not answered by its team in person" if not f["answered"] or f["by"] != "owner"
+                       f"{f['id']} is not answered by its team in person" if not f["answered"] or not pm.owner_said(f["by"], "contract-fit")
                        else f"answered {f['id']} with no option letter — amend the answer to start with it"
                        if f["no_letter"] else f"answered {f['id']}: misfits")
                 refuse.append(f"unsigned-consumer: {cid} v{v}: {c} {why} — the consumer team signs off that this "
