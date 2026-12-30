@@ -33,6 +33,8 @@ def next_step(stage: str, outcome: str, iid: str, *, path: Path, here: Path | No
         (nodes.get(stage, {}).get("outcomes") or {}).get(outcome)
     if target == "stop" and outcome == "pass":   # the step's own hop ends here; the item goes on in its kind graph
         target = _graph_next(stage, at, iid, here) or target
+    if (stage, at, outcome) == ("review-solution", "promoted", "pass") and _already_folded(here, iid):
+        target = pm.outcome_target("write-solution", "folded", "fold")   # reviewed after the fold: go on
     chain: list[str] = ["/sync-board"] if ((nodes.get(stage) or {}).get("forge") or {}).get("sync_board") else []
     runs_in, judged = here.name, False
     while target and len(chain) < 6:
@@ -88,6 +90,20 @@ def _paper_repo(path: Path) -> Path:
     if "docs" not in parts and "contracts" in parts:
         return Path(*parts[:len(parts) - 1 - parts[::-1].index("contracts")])
     return pm.docs_root(path)
+
+
+def _already_folded(repo: Path, iid: str) -> bool:
+    """The promoted solution carries the fold, and no owner's answer since is left out of it."""
+    paper = repo / str(pm.contract()["artifacts"]["solution"]["path"]).replace("{id}", iid)
+    if not paper.is_file():
+        return False
+    handoff = (pm.manifest(paper.read_text(encoding="utf-8"))[0] or {}).get("handoff") or {}
+    if handoff.get("outcome") != "folded":
+        return False
+    seen = len(_WARNINGS)
+    findings = pm.rule("papers.solution").lint(paper)
+    del _WARNINGS[seen:]   # this looks up one fact; the paper's own check reports its warnings
+    return not any(f.split(":")[0].endswith("-unfolded") for f in findings)
 
 
 def _graph_next(stage: str, at: str | None, iid: str, here: Path) -> str | None:

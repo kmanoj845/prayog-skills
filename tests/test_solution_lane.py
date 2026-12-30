@@ -313,6 +313,22 @@ class Lane(LaneFixture):
         line = pm.next_step("resolve-solution", "pass", ID, path=log)[0]
         self.assertIn(f"/review-solution {ID} in tst-design, in a new chat", line)
 
+    def test_a_folded_solution_reviewed_again_goes_on_to_the_pull_request(self):
+        line = self.next_after_review()
+        self.assertTrue(line.startswith("Next: /commit-workspace in tst-design → /open-pr → "), line)
+        self.assertNotIn("/write-solution", line)
+
+    def test_a_solution_still_to_fold_goes_to_the_fold(self):
+        text = self.sol().read_text()
+        self.sol().write_text(text.replace('"outcome": "folded"', '"outcome": "promoted"'))
+        self.assertIn(f"/write-solution {ID} fold", self.next_after_review())
+        self.sol().write_text(text)          # folded once, but a later answer of the owner is not in it
+        d = self.design / "docs" / "solution"
+        (d / f"{ID}-questions.md").write_text(ENTRY.format(answer="A — the existing store", by="acting") + CHOICE)
+        (d / f"{ID}-decisions.md").write_text(PACKET.format(status="resolved", answer="B — a new store").replace(
+            "- round: 1\n- applies-to: 1\n- from", "- answered-by: owner\n- round: 1\n- applies-to: 1\n- from"))
+        self.assertIn(f"/write-solution {ID} fold", self.next_after_review())
+
     def review(self):
         return self.codes(solution_review_lint.lint(self.design / "docs" / "solution" / f"{ID}-review.md"))
 
